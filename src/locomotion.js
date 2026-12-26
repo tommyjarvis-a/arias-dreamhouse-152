@@ -43,15 +43,42 @@ export function spritePaths(id, opts = {}) {
   };
 }
 
+const POSE_FILES = Object.freeze({
+  aria: ["idle", "sit", "interact", "happy", "wave", "hug", "belly_idle", "belly_happy"],
+  maya: ["idle", "sit", "interact", "happy", "wave", "hug"],
+  leo: ["idle", "sit", "interact", "happy", "wave", "hug"],
+  sofia: ["idle", "sit", "interact", "happy", "wave", "hug"],
+  partner_ken: ["idle", "sit", "interact", "happy", "wave", "hug"],
+  sunny: ["idle", "sit", "happy"],
+  peaches: ["idle", "sit", "happy"],
+  baby: ["idle", "happy", "sleep", "feed"],
+  santa: ["idle", "wave", "happy"],
+  stork: ["idle", "deliver"]
+});
+
 export function poseSprite(id, pose, opts = {}) {
   const paths = spritePaths(id, opts);
-  if (pose === "walk" || pose === "walk1" || pose === "walk2") return paths.walkSheet;
-  if (pose === "happy") return paths.happy;
-  if (pose === "wave") return paths.wave;
-  if (pose === "hug") return paths.hug;
-  if (pose === "interact") return paths.interact;
-  if (pose === "sit") return paths.sit;
+  const belly = Boolean(opts.belly) && id === "aria";
+  if (pose === "walk" || pose === "walk1" || pose === "walk2") {
+    if (id === "stork") return paths.flySheet;
+    if (id === "baby" || id === "santa") return paths.idle;
+    return paths.walkSheet;
+  }
+  if (pose === "fly" && paths.flySheet) return paths.flySheet;
+  if (pose === "deliver" && id === "stork") return "assets/characters/stork/deliver.webp";
+  if (pose === "feed" && id === "baby") return "assets/characters/baby/feed.webp";
   if (pose === "sleep" && paths.sleep) return paths.sleep;
+  const available = POSE_FILES[id] || ["idle"];
+  let wanted = pose || "idle";
+  if (belly && (wanted === "idle" || wanted === "happy")) wanted = "belly_" + wanted;
+  if (available.includes(wanted)) {
+    if (wanted === "belly_idle") return paths.idle;
+    if (wanted === "belly_happy") return paths.happy;
+    return "assets/characters/" + id + "/" + wanted + ".webp";
+  }
+  if ((wanted === "wave" || wanted === "hug" || wanted === "interact" || wanted === "sit") && available.includes("happy")) {
+    return paths.happy;
+  }
   return paths.idle;
 }
 

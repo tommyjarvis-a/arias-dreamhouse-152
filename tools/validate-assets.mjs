@@ -10,7 +10,7 @@ const warnings = [];
 
 const BUDGET = {
   icon: 150 * 1024,
-  sprite: 400 * 1024,     // characters, props, decor
+  sprite: 1024 * 1024,    // characters, props, decor, and 4-frame walk sheets
   plate: 1500 * 1024,     // room plates / thumbs
   imageHard: 3 * 1024 * 1024,
   sfx: 300 * 1024,

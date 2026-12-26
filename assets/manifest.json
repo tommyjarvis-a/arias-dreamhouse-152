@@ -1,304 +1,1438 @@
 {
   "schema": 1,
-  "status": "placeholder",
-  "note": "Prototype draws vector placeholders. Drop final WebP files at these paths and set status to ready; the loader will use them with zero code changes once wired. Anchor is bottom-center unless noted.",
+  "status": "ready",
+  "version": "1.0.0",
+  "note": "v1 pre-rendered 3D WebP pack: 9 room plates, 9 thumbnails, 66 character sprites/sheets, 17 props. Anchor bottom-center [0.5, 1.0]. Characters face right by default.",
   "format": "webp",
   "anchor": {
     "x": 0.5,
     "y": 1,
     "name": "bottom-center"
   },
-  "characters": {
-    "aria": {
-      "src": "assets/characters/aria.webp",
-      "w": 512,
-      "h": 1024,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "friend-mint": {
-      "src": "assets/characters/friend-mint.webp",
-      "w": 512,
-      "h": 1024,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "friend-braids": {
-      "src": "assets/characters/friend-braids.webp",
-      "w": 512,
-      "h": 1024,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "puppy": {
-      "src": "assets/characters/puppy.webp",
-      "w": 512,
-      "h": 512,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "kitten": {
-      "src": "assets/characters/kitten.webp",
-      "w": 512,
-      "h": 512,
-      "anchor": [
-        0.5,
-        1
-      ]
-    }
-  },
-  "props": {
-    "cupcake": {
-      "src": "assets/props/cupcake.webp",
-      "w": 256,
-      "h": 320,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "mixing-bowl": {
-      "src": "assets/props/mixing-bowl.webp",
-      "w": 320,
-      "h": 256,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "hairbrush": {
-      "src": "assets/props/hairbrush.webp",
-      "w": 192,
-      "h": 384,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "hair-dryer": {
-      "src": "assets/props/hair-dryer.webp",
-      "w": 320,
-      "h": 320,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "beach-ball": {
-      "src": "assets/props/beach-ball.webp",
-      "w": 320,
-      "h": 320,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "watering-can": {
-      "src": "assets/props/watering-can.webp",
-      "w": 384,
-      "h": 320,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "guitar": {
-      "src": "assets/props/guitar.webp",
-      "w": 256,
-      "h": 512,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "teddy": {
-      "src": "assets/props/teddy.webp",
-      "w": 320,
-      "h": 320,
-      "anchor": [
-        0.5,
-        1
-      ]
-    }
-  },
-  "decor": {
-    "plant": {
-      "src": "assets/decor/plant.webp",
-      "w": 320,
-      "h": 448,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "lamp": {
-      "src": "assets/decor/lamp.webp",
-      "w": 256,
-      "h": 448,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "pillow": {
-      "src": "assets/decor/pillow.webp",
-      "w": 320,
-      "h": 256,
-      "anchor": [
-        0.5,
-        1
-      ]
-    },
-    "flamingo": {
-      "src": "assets/decor/flamingo.webp",
-      "w": 384,
-      "h": 320,
-      "anchor": [
-        0.5,
-        1
-      ]
-    }
-  },
   "rooms": {
-    "pool-garden": {
-      "background": {
-        "src": "assets/rooms/pool-garden/background.webp",
-        "w": 1960,
-        "h": 620
-      },
-      "furniture": {
-        "src": "assets/rooms/pool-garden/furniture.webp",
-        "w": 1960,
-        "h": 620,
-        "anchor": [
-          0.5,
-          1
-        ]
-      },
-      "foreground": {
-        "src": "assets/rooms/pool-garden/foreground.webp",
-        "w": 1960,
-        "h": 620
-      }
-    },
-    "bedroom-dressup": {
-      "background": {
-        "src": "assets/rooms/bedroom-dressup/background.webp",
-        "w": 1960,
-        "h": 620
-      },
-      "furniture": {
-        "src": "assets/rooms/bedroom-dressup/furniture.webp",
-        "w": 1960,
-        "h": 620
-      },
-      "foreground": {
-        "src": "assets/rooms/bedroom-dressup/foreground.webp",
-        "w": 1960,
-        "h": 620
-      }
-    },
-    "living-lounge": {
-      "background": {
-        "src": "assets/rooms/living-lounge/background.webp",
-        "w": 980,
-        "h": 640
-      },
-      "furniture": {
-        "src": "assets/rooms/living-lounge/furniture.webp",
-        "w": 980,
-        "h": 640
-      },
-      "foreground": {
-        "src": "assets/rooms/living-lounge/foreground.webp",
-        "w": 980,
-        "h": 640
-      }
-    },
-    "kitchen-bakery": {
-      "background": {
-        "src": "assets/rooms/kitchen-bakery/background.webp",
-        "w": 980,
-        "h": 640
-      },
-      "furniture": {
-        "src": "assets/rooms/kitchen-bakery/furniture.webp",
-        "w": 980,
-        "h": 640
-      },
-      "foreground": {
-        "src": "assets/rooms/kitchen-bakery/foreground.webp",
-        "w": 980,
-        "h": 640
-      }
-    },
     "living_room": {
       "plate": "assets/rooms/living_room.webp",
       "thumb": "assets/rooms/living_room_thumb.webp",
       "w": 1470,
-      "h": 640
+      "h": 640,
+      "status": "ready",
+      "bytes": 75868,
+      "thumbBytes": 6802
     },
     "bedroom": {
       "plate": "assets/rooms/bedroom.webp",
       "thumb": "assets/rooms/bedroom_thumb.webp",
       "w": 1470,
-      "h": 640
+      "h": 640,
+      "status": "ready",
+      "bytes": 105590,
+      "thumbBytes": 12308
     },
     "coffee_shop": {
       "plate": "assets/rooms/coffee_shop.webp",
       "thumb": "assets/rooms/coffee_shop_thumb.webp",
       "w": 1470,
-      "h": 640
+      "h": 620,
+      "status": "ready",
+      "bytes": 113328,
+      "thumbBytes": 13650
     },
     "flower_shop": {
       "plate": "assets/rooms/flower_shop.webp",
       "thumb": "assets/rooms/flower_shop_thumb.webp",
       "w": 1470,
-      "h": 640
+      "h": 620,
+      "status": "ready",
+      "bytes": 141292,
+      "thumbBytes": 16036
     },
     "art_room": {
       "plate": "assets/rooms/art_room.webp",
       "thumb": "assets/rooms/art_room_thumb.webp",
-      "w": 1470,
-      "h": 640
+      "w": 980,
+      "h": 620,
+      "status": "ready",
+      "bytes": 58270,
+      "thumbBytes": 8688
     },
     "winter_room": {
       "plate": "assets/rooms/winter_room.webp",
       "thumb": "assets/rooms/winter_room_thumb.webp",
-      "w": 1470,
-      "h": 640
+      "w": 980,
+      "h": 620,
+      "status": "ready",
+      "bytes": 89440,
+      "thumbBytes": 12278
     },
     "doctors_office": {
       "plate": "assets/rooms/doctors_office.webp",
       "thumb": "assets/rooms/doctors_office_thumb.webp",
-      "w": 1470,
-      "h": 640
+      "w": 980,
+      "h": 620,
+      "status": "ready",
+      "bytes": 42206,
+      "thumbBytes": 7530
     },
     "playground": {
       "plate": "assets/rooms/playground.webp",
       "thumb": "assets/rooms/playground_thumb.webp",
       "w": 1470,
-      "h": 640
+      "h": 640,
+      "status": "ready",
+      "bytes": 126714,
+      "thumbBytes": 13930
     },
     "sports_zone": {
       "plate": "assets/rooms/sports_zone.webp",
       "thumb": "assets/rooms/sports_zone_thumb.webp",
       "w": 1470,
-      "h": 640
+      "h": 640,
+      "status": "ready",
+      "bytes": 97488,
+      "thumbBytes": 9560
     }
   },
   "thumbs": {
-    "pool-garden": "assets/rooms/pool-garden/thumb.webp",
-    "bedroom-dressup": "assets/rooms/bedroom-dressup/thumb.webp",
-    "living-lounge": "assets/rooms/living-lounge/thumb.webp",
-    "kitchen-bakery": "assets/rooms/kitchen-bakery/thumb.webp"
+    "living_room": "assets/rooms/living_room_thumb.webp",
+    "bedroom": "assets/rooms/bedroom_thumb.webp",
+    "coffee_shop": "assets/rooms/coffee_shop_thumb.webp",
+    "flower_shop": "assets/rooms/flower_shop_thumb.webp",
+    "art_room": "assets/rooms/art_room_thumb.webp",
+    "winter_room": "assets/rooms/winter_room_thumb.webp",
+    "doctors_office": "assets/rooms/doctors_office_thumb.webp",
+    "playground": "assets/rooms/playground_thumb.webp",
+    "sports_zone": "assets/rooms/sports_zone_thumb.webp"
+  },
+  "characters": {
+    "aria": {
+      "src": "assets/characters/aria.webp",
+      "idle": "assets/characters/aria/idle.webp",
+      "w": 512,
+      "h": 1024,
+      "baselineY": 1000,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        68,
+        56,
+        376,
+        944
+      ],
+      "bytes": 289482,
+      "poses": {
+        "idle": "assets/characters/aria/idle.webp",
+        "belly_idle": "characters/aria/belly_idle.webp",
+        "sit": "characters/aria/sit.webp",
+        "interact": "characters/aria/interact.webp",
+        "happy": "characters/aria/happy.webp",
+        "wave": "characters/aria/wave.webp",
+        "hug": "characters/aria/hug.webp",
+        "belly_happy": "characters/aria/belly_happy.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/aria/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 1024,
+          "w": 2048,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 761892
+        },
+        "belly_walk": {
+          "src": "assets/characters/aria/belly_walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 1024,
+          "w": 2048,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 759672
+        }
+      },
+      "bellyBbox": [
+        65,
+        56,
+        381,
+        944
+      ],
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            420,
+            448,
+            580
+          ],
+          "bytes": 171588
+        },
+        "interact": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            282,
+            472,
+            717
+          ],
+          "bytes": 217590
+        },
+        "happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            210,
+            471,
+            790
+          ],
+          "bytes": 216068
+        },
+        "wave": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            75,
+            448,
+            925
+          ],
+          "bytes": 240242
+        },
+        "hug": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            131,
+            471,
+            869
+          ],
+          "bytes": 232678
+        },
+        "belly_happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            67,
+            56,
+            378,
+            944
+          ],
+          "bytes": 283714
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "partner_ken": {
+      "src": "assets/characters/partner_ken.webp",
+      "idle": "assets/characters/partner_ken/idle.webp",
+      "w": 512,
+      "h": 1024,
+      "baselineY": 1000,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        99,
+        56,
+        312,
+        944
+      ],
+      "bytes": 229552,
+      "poses": {
+        "idle": "assets/characters/partner_ken/idle.webp",
+        "sit": "characters/partner_ken/sit.webp",
+        "interact": "characters/partner_ken/interact.webp",
+        "happy": "characters/partner_ken/happy.webp",
+        "wave": "characters/partner_ken/wave.webp",
+        "hug": "characters/partner_ken/hug.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/partner_ken/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 1024,
+          "w": 2048,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 757712
+        }
+      },
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            455,
+            448,
+            545
+          ],
+          "bytes": 144282
+        },
+        "interact": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            21,
+            280,
+            471,
+            720
+          ],
+          "bytes": 176996
+        },
+        "happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            271,
+            472,
+            729
+          ],
+          "bytes": 167708
+        },
+        "wave": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            71,
+            447,
+            929
+          ],
+          "bytes": 219292
+        },
+        "hug": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            21,
+            105,
+            471,
+            895
+          ],
+          "bytes": 190216
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "maya": {
+      "src": "assets/characters/maya.webp",
+      "idle": "assets/characters/maya/idle.webp",
+      "w": 512,
+      "h": 1024,
+      "baselineY": 1000,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        60,
+        56,
+        392,
+        944
+      ],
+      "bytes": 251544,
+      "poses": {
+        "idle": "assets/characters/maya/idle.webp",
+        "sit": "characters/maya/sit.webp",
+        "interact": "characters/maya/interact.webp",
+        "happy": "characters/maya/happy.webp",
+        "wave": "characters/maya/wave.webp",
+        "hug": "characters/maya/hug.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/maya/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 1024,
+          "w": 2048,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 647980
+        }
+      },
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            416,
+            447,
+            584
+          ],
+          "bytes": 156326
+        },
+        "interact": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            210,
+            472,
+            790
+          ],
+          "bytes": 204316
+        },
+        "happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            209,
+            472,
+            791
+          ],
+          "bytes": 194746
+        },
+        "wave": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            86,
+            448,
+            914
+          ],
+          "bytes": 213532
+        },
+        "hug": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            21,
+            256,
+            471,
+            744
+          ],
+          "bytes": 167454
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "leo": {
+      "src": "assets/characters/leo.webp",
+      "idle": "assets/characters/leo/idle.webp",
+      "w": 512,
+      "h": 1024,
+      "baselineY": 1000,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        102,
+        56,
+        308,
+        944
+      ],
+      "bytes": 233084,
+      "poses": {
+        "idle": "assets/characters/leo/idle.webp",
+        "sit": "characters/leo/sit.webp",
+        "interact": "characters/leo/interact.webp",
+        "happy": "characters/leo/happy.webp",
+        "wave": "characters/leo/wave.webp",
+        "hug": "characters/leo/hug.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/leo/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 1024,
+          "w": 2048,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 730386
+        }
+      },
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            456,
+            448,
+            544
+          ],
+          "bytes": 141952
+        },
+        "interact": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            324,
+            472,
+            676
+          ],
+          "bytes": 156664
+        },
+        "happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            285,
+            472,
+            715
+          ],
+          "bytes": 160386
+        },
+        "wave": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            99,
+            448,
+            900
+          ],
+          "bytes": 203030
+        },
+        "hug": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            102,
+            472,
+            898
+          ],
+          "bytes": 187502
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "sofia": {
+      "src": "assets/characters/sofia.webp",
+      "idle": "assets/characters/sofia/idle.webp",
+      "w": 512,
+      "h": 1024,
+      "baselineY": 1000,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        66,
+        56,
+        380,
+        944
+      ],
+      "bytes": 307612,
+      "poses": {
+        "idle": "assets/characters/sofia/idle.webp",
+        "sit": "characters/sofia/sit.webp",
+        "interact": "characters/sofia/interact.webp",
+        "happy": "characters/sofia/happy.webp",
+        "wave": "characters/sofia/wave.webp",
+        "hug": "characters/sofia/hug.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/sofia/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 1024,
+          "w": 2048,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 858388
+        }
+      },
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            400,
+            448,
+            600
+          ],
+          "bytes": 197878
+        },
+        "interact": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            21,
+            315,
+            471,
+            685
+          ],
+          "bytes": 206028
+        },
+        "happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            172,
+            472,
+            828
+          ],
+          "bytes": 242524
+        },
+        "wave": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            32,
+            131,
+            448,
+            869
+          ],
+          "bytes": 247964
+        },
+        "hug": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            173,
+            471,
+            827
+          ],
+          "bytes": 226204
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "santa": {
+      "src": "assets/characters/santa.webp",
+      "idle": "assets/characters/santa/idle.webp",
+      "w": 512,
+      "h": 1024,
+      "baselineY": 1000,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        24,
+        188,
+        464,
+        812
+      ],
+      "bytes": 305686,
+      "poses": {
+        "idle": "assets/characters/santa/idle.webp",
+        "wave": "characters/santa/wave.webp",
+        "happy": "characters/santa/happy.webp"
+      },
+      "animations": {},
+      "poseMeta": {
+        "wave": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            219,
+            472,
+            781
+          ],
+          "bytes": 253016
+        },
+        "happy": {
+          "w": 512,
+          "h": 1024,
+          "baselineY": 1000,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            172,
+            472,
+            828
+          ],
+          "bytes": 261554
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "sunny": {
+      "src": "assets/characters/sunny.webp",
+      "idle": "assets/characters/sunny/idle.webp",
+      "w": 512,
+      "h": 512,
+      "baselineY": 492,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        84,
+        32,
+        344,
+        460
+      ],
+      "bytes": 137208,
+      "poses": {
+        "idle": "assets/characters/sunny/idle.webp",
+        "sit": "characters/sunny/sit.webp",
+        "happy": "characters/sunny/happy.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/sunny/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 512,
+          "w": 2048,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 472612
+        }
+      },
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            84,
+            33,
+            343,
+            459
+          ],
+          "bytes": 124348
+        },
+        "happy": {
+          "w": 512,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            56,
+            32,
+            400,
+            460
+          ],
+          "bytes": 129754
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "peaches": {
+      "src": "assets/characters/peaches.webp",
+      "idle": "assets/characters/peaches/idle.webp",
+      "w": 512,
+      "h": 512,
+      "baselineY": 492,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        64,
+        32,
+        383,
+        460
+      ],
+      "bytes": 153662,
+      "poses": {
+        "idle": "assets/characters/peaches/idle.webp",
+        "sit": "characters/peaches/sit.webp",
+        "happy": "characters/peaches/happy.webp"
+      },
+      "animations": {
+        "walk": {
+          "src": "assets/characters/peaches/walk_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 512,
+          "w": 2048,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 542896
+        }
+      },
+      "poseMeta": {
+        "sit": {
+          "w": 512,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            85,
+            32,
+            342,
+            460
+          ],
+          "bytes": 134690
+        },
+        "happy": {
+          "w": 512,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            49,
+            33,
+            415,
+            459
+          ],
+          "bytes": 157706
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "stork": {
+      "src": "assets/characters/stork.webp",
+      "idle": "assets/characters/stork/idle.webp",
+      "w": 512,
+      "h": 512,
+      "baselineY": 492,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        135,
+        24,
+        241,
+        468
+      ],
+      "bytes": 60504,
+      "poses": {
+        "idle": "assets/characters/stork/idle.webp",
+        "deliver": "characters/stork/deliver.webp"
+      },
+      "animations": {
+        "fly": {
+          "src": "assets/characters/stork/fly_sheet.webp",
+          "frames": 4,
+          "fps": 8,
+          "frameW": 512,
+          "frameH": 512,
+          "w": 2048,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bytes": 347128
+        }
+      },
+      "poseMeta": {
+        "deliver": {
+          "w": 512,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            20,
+            141,
+            472,
+            230
+          ],
+          "bytes": 66822
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    },
+    "baby": {
+      "src": "assets/characters/baby.webp",
+      "idle": "assets/characters/baby/idle.webp",
+      "w": 384,
+      "h": 512,
+      "baselineY": 492,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        98,
+        32,
+        188,
+        460
+      ],
+      "bytes": 87758,
+      "poses": {
+        "idle": "assets/characters/baby/idle.webp",
+        "happy": "characters/baby/happy.webp",
+        "sleep": "characters/baby/sleep.webp",
+        "feed": "characters/baby/feed.webp"
+      },
+      "animations": {},
+      "poseMeta": {
+        "happy": {
+          "w": 384,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            61,
+            32,
+            261,
+            460
+          ],
+          "bytes": 100410
+        },
+        "sleep": {
+          "w": 384,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            94,
+            32,
+            195,
+            460
+          ],
+          "bytes": 88604
+        },
+        "feed": {
+          "w": 384,
+          "h": 512,
+          "baselineY": 492,
+          "anchor": [
+            0.5,
+            1.0
+          ],
+          "bbox": [
+            80,
+            33,
+            224,
+            459
+          ],
+          "bytes": 92608
+        }
+      },
+      "status": "ready",
+      "facing": "right"
+    }
+  },
+  "props": {
+    "teddy-bear": {
+      "src": "assets/props/teddy-bear.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        33,
+        16,
+        254,
+        288
+      ],
+      "bytes": 76000,
+      "status": "ready"
+    },
+    "coffee-cup": {
+      "src": "assets/props/coffee-cup.webp",
+      "w": 256,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        104,
+        224,
+        200
+      ],
+      "bytes": 37452,
+      "status": "ready"
+    },
+    "cream-jug": {
+      "src": "assets/props/cream-jug.webp",
+      "w": 256,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        78,
+        224,
+        226
+      ],
+      "bytes": 38970,
+      "status": "ready"
+    },
+    "sugar-bowl": {
+      "src": "assets/props/sugar-bowl.webp",
+      "w": 256,
+      "h": 256,
+      "baselineY": 240,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        24,
+        16,
+        208,
+        224
+      ],
+      "bytes": 37168,
+      "status": "ready"
+    },
+    "whipped-cream": {
+      "src": "assets/props/whipped-cream.webp",
+      "w": 256,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        53,
+        16,
+        149,
+        288
+      ],
+      "bytes": 37882,
+      "status": "ready"
+    },
+    "bouquet-prop": {
+      "src": "assets/props/bouquet-prop.webp",
+      "w": 320,
+      "h": 384,
+      "baselineY": 368,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        46,
+        288,
+        322
+      ],
+      "bytes": 97814,
+      "status": "ready"
+    },
+    "watering-can": {
+      "src": "assets/props/watering-can.webp",
+      "w": 384,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        43,
+        352,
+        261
+      ],
+      "bytes": 68076,
+      "status": "ready"
+    },
+    "paint-palette": {
+      "src": "assets/props/paint-palette.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        60,
+        287,
+        244
+      ],
+      "bytes": 69414,
+      "status": "ready"
+    },
+    "gift-box": {
+      "src": "assets/props/gift-box.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        18,
+        16,
+        284,
+        288
+      ],
+      "bytes": 73750,
+      "status": "ready"
+    },
+    "stethoscope-prop": {
+      "src": "assets/props/stethoscope-prop.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        18,
+        17,
+        284,
+        287
+      ],
+      "bytes": 66262,
+      "status": "ready"
+    },
+    "thermometer-prop": {
+      "src": "assets/props/thermometer-prop.webp",
+      "w": 256,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        70,
+        224,
+        234
+      ],
+      "bytes": 27342,
+      "status": "ready"
+    },
+    "bandage-prop": {
+      "src": "assets/props/bandage-prop.webp",
+      "w": 256,
+      "h": 256,
+      "baselineY": 240,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        23,
+        224,
+        217
+      ],
+      "bytes": 29342,
+      "status": "ready"
+    },
+    "sand-bucket": {
+      "src": "assets/props/sand-bucket.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        44,
+        16,
+        232,
+        288
+      ],
+      "bytes": 56246,
+      "status": "ready"
+    },
+    "beach-ball": {
+      "src": "assets/props/beach-ball.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        17,
+        16,
+        285,
+        288
+      ],
+      "bytes": 53840,
+      "status": "ready"
+    },
+    "basketball-prop": {
+      "src": "assets/props/basketball-prop.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        17,
+        288,
+        287
+      ],
+      "bytes": 96906,
+      "status": "ready"
+    },
+    "soccer-ball": {
+      "src": "assets/props/soccer-ball.webp",
+      "w": 320,
+      "h": 320,
+      "baselineY": 304,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        18,
+        16,
+        284,
+        288
+      ],
+      "bytes": 62570,
+      "status": "ready"
+    },
+    "baseball-bat": {
+      "src": "assets/props/baseball-bat.webp",
+      "w": 256,
+      "h": 384,
+      "baselineY": 368,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "bbox": [
+        16,
+        148,
+        224,
+        220
+      ],
+      "bytes": 20352,
+      "status": "ready"
+    }
   }
 }

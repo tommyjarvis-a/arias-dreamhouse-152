@@ -370,22 +370,82 @@ function drawRoom(parent, room) {
 
   const wallSw = swatchById(rs.wallpaper || rs.wall) || { color: "#FFF8F0", pattern: "plain" };
   const floorSw = swatchById(rs.floor) || { color: "#D9A46E", pattern: "planks" };
+  const defaults = room.defaults || {};
 
-  // L1: Room Shell (wall + wallpaper pattern + floor + trim)
-  el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: wallSw.color, class: "surface-wall" }, g);
-  if (wallSw.pattern && wallSw.pattern !== "plain") {
-    el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: `url(#pat-${wallSw.pattern})`, "pointer-events": "none" }, g);
+  if (state.artReady) {
+    g.classList.add("has-plate");
+    el("image", {
+      href: "assets/rooms/" + room.id + ".webp",
+      x: 0,
+      y: 0,
+      width: room.rect.w,
+      height: room.rect.h,
+      preserveAspectRatio: "none",
+      class: "room-plate",
+      "data-testid": "room-plate-" + room.id
+    }, g);
+    const wallChanged = (rs.wallpaper || rs.wall) !== (defaults.wallpaper || defaults.wall);
+    const floorChanged = rs.floor !== defaults.floor;
+    if (wallChanged) {
+      el("rect", {
+        x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y,
+        fill: wallSw.color, opacity: 0.28, class: "surface-wall surface-tint",
+        style: "mix-blend-mode: multiply", "pointer-events": "none"
+      }, g);
+      if (wallSw.pattern && wallSw.pattern !== "plain") {
+        el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: `url(#pat-${wallSw.pattern})`, opacity: 0.22, style: "mix-blend-mode: overlay", "pointer-events": "none" }, g);
+      }
+    }
+    if (floorChanged) {
+      el("rect", {
+        x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h,
+        fill: floorSw.color, opacity: 0.26, class: "surface-floor surface-tint",
+        style: "mix-blend-mode: multiply", "pointer-events": "none"
+      }, g);
+    }
+  } else {
+    // L1: Room Shell (wall + wallpaper pattern + floor + trim)
+    el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: wallSw.color, class: "surface-wall" }, g);
+    if (wallSw.pattern && wallSw.pattern !== "plain") {
+      el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: `url(#pat-${wallSw.pattern})`, "pointer-events": "none" }, g);
+    }
+    el("rect", { x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h, fill: floorSw.color, class: "surface-floor" }, g);
+    if (floorSw.pattern && floorSw.pattern !== "plain") {
+      el("rect", { x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h, fill: `url(#pat-${floorSw.pattern})`, "pointer-events": "none" }, g);
+    }
+    // Baseboard & dollhouse frame
+    el("rect", { x: 0, y: room.surfaces.floor.y - 8, width: room.rect.w, height: 14, fill: "#FFF8F0", opacity: 0.9 }, g);
+    el("rect", { x: 0, y: 0, width: room.rect.w, height: room.rect.h, fill: "none", stroke: "#FF5CA8", "stroke-width": 10 }, g);
   }
-  el("rect", { x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h, fill: floorSw.color, class: "surface-floor" }, g);
-  if (floorSw.pattern && floorSw.pattern !== "plain") {
-    el("rect", { x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h, fill: `url(#pat-${floorSw.pattern})`, "pointer-events": "none" }, g);
-  }
-  // Baseboard & dollhouse frame
-  el("rect", { x: 0, y: room.surfaces.floor.y - 8, width: room.rect.w, height: 14, fill: "#FFF8F0", opacity: 0.9 }, g);
-  el("rect", { x: 0, y: 0, width: room.rect.w, height: room.rect.h, fill: "none", stroke: "#FF5CA8", "stroke-width": 10 }, g);
 
   // L2: Modular Furniture & Interactive Stations
   const furn = el("g", { class: "layer-l2" }, g);
+  if (state.artReady && room.id === "winter_room" && state.house.winter && state.house.winter.santaActive) {
+    el("image", {
+      href: "assets/characters/santa/wave.webp",
+      x: room.rect.w - 280,
+      y: room.rect.h - 250,
+      width: 120,
+      height: 240,
+      preserveAspectRatio: "xMidYMax meet",
+      class: "santa-sprite",
+      "data-testid": "santa-sprite"
+    }, g);
+  }
+  if (state.artReady && room.id === "bedroom" && state.house.story && state.house.story.stage === "stork") {
+    const storkClip = el("svg", {
+      x: 80, y: 16, width: 180, height: 180,
+      viewBox: "0 0 512 512",
+      class: "stork-sprite",
+      "data-testid": "stork-sprite"
+    }, g);
+    el("image", {
+      href: "assets/characters/stork/fly_sheet.webp",
+      x: 0, y: 0, width: 2048, height: 512,
+      preserveAspectRatio: "none"
+    }, storkClip);
+  }
+
   furn.innerHTML = furnitureSvg(room.id, {
     galleryFrames: room.galleryFrames || [],
     placedDrawings: room.id === "art_room" ? placedDrawingsMap() : null,
@@ -417,6 +477,26 @@ function drawRoom(parent, room) {
     });
   });
 }
+
+const PROP_SPRITES = Object.freeze({
+  "teddy-bear": { nw: 320, nh: 320, h: 110 },
+  "coffee-cup": { nw: 256, nh: 320, h: 96 },
+  "cream-jug": { nw: 256, nh: 320, h: 96 },
+  "sugar-bowl": { nw: 256, nh: 256, h: 84 },
+  "whipped-cream": { nw: 256, nh: 320, h: 96 },
+  "bouquet-prop": { nw: 320, nh: 384, h: 120 },
+  "watering-can": { nw: 384, nh: 320, h: 100 },
+  "paint-palette": { nw: 320, nh: 320, h: 100 },
+  "gift-box": { nw: 320, nh: 320, h: 104 },
+  "stethoscope-prop": { nw: 320, nh: 320, h: 100 },
+  "thermometer-prop": { nw: 256, nh: 320, h: 100 },
+  "bandage-prop": { nw: 256, nh: 256, h: 84 },
+  "sand-bucket": { nw: 320, nh: 320, h: 104 },
+  "beach-ball": { nw: 320, nh: 320, h: 100 },
+  "basketball-prop": { nw: 320, nh: 320, h: 100 },
+  "soccer-ball": { nw: 320, nh: 320, h: 100 },
+  "baseball-bat": { nw: 256, nh: 384, h: 130 }
+});
 
 function isDollId(id) {
   return ["aria", "partner_ken", "maya", "leo", "sofia", "baby", "sunny", "peaches"].includes(id);
@@ -490,17 +570,18 @@ function spriteMarkup(item, pose) {
   const paths = spritePaths(item.id, opts);
   const sheet = pose === "walk";
   const href = poseSprite(item.id, pose, opts);
-  const pet = item.id === "sunny" || item.id === "peaches";
-  const frameW = pet ? 512 : 512;
-  const frameH = pet ? 512 : 1024;
-  const dispH = pet ? 96 : 210;
+  const pet = item.id === "sunny" || item.id === "peaches" || item.id === "stork";
+  const baby = item.id === "baby";
+  const frameW = baby ? 384 : 512;
+  const frameH = pet ? 512 : (baby ? 512 : 1024);
+  const dispH = pet ? 110 : (baby ? 128 : 220);
   const dispW = dispH * (frameW / frameH);
   const frame = sheet ? (Math.floor((state.walk.stride || 0) * 8) % 4) : 0;
   const x = -dispW / 2;
   const y = -dispH;
   if (sheet) {
     return `<svg class="sprite-clip" x="${x}" y="${y}" width="${dispW}" height="${dispH}" viewBox="${frame * frameW} 0 ${frameW} ${frameH}" preserveAspectRatio="xMidYMax meet">
-      <image href="${href}" x="0" y="0" width="${paths.walkSheetSize.w}" height="${paths.walkSheetSize.h}" preserveAspectRatio="none"/>
+      <image href="${href}" x="0" y="0" width="${frameW * 4}" height="${frameH}" preserveAspectRatio="none"/>
     </svg>`;
   }
   return `<image href="${href}" x="${x}" y="${y}" width="${dispW}" height="${dispH}" preserveAspectRatio="xMidYMax meet"/>`;
@@ -524,9 +605,14 @@ function drawItem(parent, room, item) {
     class: "doll-facing pose-" + pose,
     transform: `scale(${facing < 0 ? -1 : 1}, 1)`
   }, g);
-  const bob = el("g", { class: "doll-bob doll-figure" }, faceG);
+  const bob = el("g", { class: "doll-bob doll-figure", "data-pose": pose }, faceG);
   if (state.artReady && isDollId(item.id)) {
     bob.innerHTML = spriteMarkup(item, pose);
+  } else if (state.artReady && PROP_SPRITES[item.id]) {
+    const spec = PROP_SPRITES[item.id];
+    const dispH = spec.h;
+    const dispW = dispH * (spec.nw / spec.nh);
+    bob.innerHTML = `<image class="prop-sprite" href="assets/props/${item.id}.webp" x="${(-dispW / 2).toFixed(1)}" y="${(-dispH).toFixed(1)}" width="${dispW.toFixed(1)}" height="${dispH.toFixed(1)}" preserveAspectRatio="xMidYMax meet"/>`;
   } else {
     bob.innerHTML = itemSvg(item.id, dollOptions(item));
   }
@@ -1453,7 +1539,10 @@ function buildMap() {
     b.className = "map-room";
     b.setAttribute("data-testid", "map-room-" + room.id);
     b.dataset.room = room.id;
-    b.innerHTML = `<span class="map-ico">${room.icon}</span><span class="map-name">${room.name}</span>`;
+    const thumb = state.artReady
+      ? `<img class="map-thumb" src="assets/rooms/${room.id}_thumb.webp" alt="" width="320" height="200" data-testid="map-thumb-${room.id}">`
+      : `<span class="map-ico">${room.icon}</span>`;
+    b.innerHTML = thumb + `<span class="map-name">${room.name}</span>`;
     b.addEventListener("click", () => {
       audio.play("ui.tap");
       $("#map-modal").hidden = true;
@@ -1543,13 +1632,20 @@ function applyWalkTransform() {
     facing.setAttribute("transform", `scale(${state.walk.facing < 0 ? -1 : 1}, 1)`);
     facing.setAttribute("class", "doll-facing pose-" + state.walk.anim);
   }
-  if (state.artReady && state.walk.anim === "walk") {
-    const clip = node.querySelector(".sprite-clip");
-    if (clip) {
+  if (state.artReady && isDollId(doll.id)) {
+    const bob = node.querySelector(".doll-bob");
+    const poseKey = state.walk.anim || "idle";
+    if (bob && bob.dataset.pose !== poseKey) {
+      bob.innerHTML = spriteMarkup(doll, poseKey);
+      bob.dataset.pose = poseKey;
+    }
+    const liveClip = node.querySelector(".sprite-clip");
+    if (poseKey === "walk" && liveClip) {
       const pet = doll.id === "sunny" || doll.id === "peaches";
-      const frameW = 512;
+      const frameW = doll.id === "baby" ? 384 : 512;
       const frame = Math.floor((state.walk.stride || 0) * 8) % 4;
-      clip.setAttribute("viewBox", `${frame * frameW} 0 ${frameW} ${pet ? 512 : 1024}`);
+      liveClip.setAttribute("viewBox", frame * frameW + " 0 " + frameW + " " + (pet ? 512 : 1024));
+      liveClip.setAttribute("data-frame", String(frame));
     }
   }
 }

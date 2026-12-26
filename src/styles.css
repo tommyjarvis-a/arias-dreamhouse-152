@@ -449,3 +449,26 @@ html, body {
   font-size: 15px;
   font-weight: 700;
 }
+
+.room-group.has-plate .layer-l2 > :not(.gallery-frame),
+.room-group.has-plate .layer-l2 > :not(.gallery-frame) * {
+  opacity: 0;
+}
+.room-group.has-plate .layer-l2 .station-hit,
+.room-group.has-plate .layer-l2 .station-hit * {
+  pointer-events: auto;
+}
+.map-thumb {
+  width: 100%;
+  aspect-ratio: 320 / 200;
+  object-fit: cover;
+  border-radius: 14px;
+  display: block;
+}
+.map-room { padding: 6px; }
+.surface-tint { mix-blend-mode: multiply; }
+
+.map-card { max-height: 96vh; width: min(860px, 96vw); }
+.map-card .map-thumb { max-height: 108px; }
+.map-card .doll-roster { margin-top: 6px; }
+.gallery-frame rect { fill: rgba(255, 248, 240, 0.18); }
