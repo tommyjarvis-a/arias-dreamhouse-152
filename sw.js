@@ -9,7 +9,7 @@
 //   { type: "PREFETCH_PACK", urls: [...] } -> { type: "PREFETCH_PACK_RESULT", requested, cached, skipped, failed }
 //   { type: "SKIP_WAITING" }
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const CACHE_PREFIX = "dreamhouse152-";
 const SHELL_CACHE = "dreamhouse152-shell-v" + VERSION;
 const PACK_CACHE = "dreamhouse152-packs-v" + VERSION;
@@ -35,14 +35,20 @@ const CORE_ASSETS = [
   "./assets/audio/manifest.json",
   "./assets/icons/icon.svg",
   "./assets/icons/icon-192.png",
-  "./assets/icons/icon-512.png"
+  "./assets/icons/icon-512.png",
+  "./assets/shell/cutaway-indoor-floor.webp",
+  "./assets/shell/cutaway-ground-soil.webp",
+  "./assets/shell/cutaway-indoor-wall.webp",
+  "./assets/shell/cutaway-roof-trim.webp",
+  "./assets/shell/cutaway-elevator-shaft.webp",
+  "./assets/shell/cutaway-basement-wall.webp"
 ];
 
 // Optional starter/Hub room art. Only precached when the asset manifest says status "ready";
 // while art is "placeholder" the engine never requests these files, so they are skipped.
 const STARTER_ROOM_ASSETS = [];
 
-const PACK_DIRS = ["/assets/rooms/", "/assets/characters/", "/assets/props/", "/assets/decor/", "/assets/audio/"];
+const PACK_DIRS = ["/assets/shell/", "/assets/rooms/", "/assets/characters/", "/assets/props/", "/assets/decor/", "/assets/audio/"];
 const PACK_EXT = /\.(webp|png|svg|jpe?g|m4a|mp3|ogg|wav)$/i;
 
 function isDreamhouseCache(key) {

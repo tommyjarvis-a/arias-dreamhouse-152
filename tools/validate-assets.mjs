@@ -221,6 +221,43 @@ if (exists("sw.js")) {
   if (!/url\.origin\s*!==\s*self\.location\.origin/.test(sw) && !/sameOrigin\(url\)/.test(sw)) problems.push("sw.js does not guard same-origin requests");
 }
 
+function webpSize(buf) {
+  if (buf.length < 30 || buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WEBP") return null;
+  const chunk = buf.toString("ascii", 12, 16);
+  if (chunk === "VP8X") return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+  if (chunk === "VP8L") {
+    const b = buf.readUInt32LE(21);
+    return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === "VP8 ") return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+  return null;
+}
+
+// ---------------------------------------------------------------- 3D shell / cutaway textures
+{
+  const expected = {
+    "cutaway-indoor-floor": [1024, 72],
+    "cutaway-ground-soil": [1024, 72],
+    "cutaway-indoor-wall": [72, 1024],
+    "cutaway-roof-trim": [1024, 80],
+    "cutaway-elevator-shaft": [160, 512],
+    "cutaway-basement-wall": [1024, 256]
+  };
+  const swText = exists("sw.js") ? fs.readFileSync(path.join(root, "sw.js"), "utf8") : "";
+  const shellManifest = (assets && assets.shell) || {};
+  for (const [id, [w, h]] of Object.entries(expected)) {
+    const rel = "assets/shell/" + id + ".webp";
+    if (!exists(rel)) { problems.push("missing shell texture " + rel); continue; }
+    const buf = fs.readFileSync(path.join(root, rel));
+    const dim = webpSize(buf);
+    if (!dim) problems.push(rel + " is not a valid WebP");
+    else if (dim.width !== w || dim.height !== h) problems.push(rel + " is " + dim.width + "x" + dim.height + ", expected " + w + "x" + h);
+    const entry = shellManifest[id];
+    if (!entry || entry.src !== rel) problems.push("assets/manifest.json shell missing " + id);
+    if (!swText.includes("./" + rel)) problems.push("sw.js precache missing shell texture " + rel);
+  }
+}
+
 if (warnings.length) console.warn("validate-assets warnings:\n" + warnings.map((w) => "  WARN " + w).join("\n"));
 if (problems.length) {
   console.error(problems.join("\n"));

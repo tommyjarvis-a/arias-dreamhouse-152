@@ -79,12 +79,17 @@ import {
 import { AudioManager } from "./audio.js";
 import { furnitureSvg, itemSvg, patternDefs } from "./art.js";
 
-const VERSION_FALLBACK = "1.0.0";
+const VERSION_FALLBACK = "1.0.1";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
   version: VERSION_FALLBACK,
+  v101: [
+    { icon: "🪵", text: "Slim 3D dollhouse floor, wall & ground cutaways" },
+    { icon: "🛗", text: "Sculpted 3D elevator shaft & scalloped roof trim" },
+    { icon: "📱", text: "Fixed phone portrait dock button layout across all rooms" }
+  ],
   items: [
     { icon: "🏡" },
     { icon: "☕" },
@@ -471,6 +476,9 @@ function drawRoof(parent) {
   el("circle", { cx: peakX, cy: -120, r: 54, fill: "#D8F4FA", stroke: "#FFF8F0", "stroke-width": 12 }, g);
   el("circle", { cx: peakX, cy: -120, r: 54, fill: "none", stroke: "#FF5CA8", "stroke-width": 5 }, g);
   el("path", { d: `M ${peakX - 54} -120 H ${peakX + 54} M ${peakX} -174 V -66`, stroke: "#FFF8F0", "stroke-width": 7 }, g);
+  // cream attic band connecting eaves to the top-floor ceiling line
+  el("rect", { x: left - 46, y: -28, width: right - left + 92, height: 28, fill: "#FFF8F0" }, g);
+  el("rect", { x: left - 46, y: -8, width: right - left + 92, height: 8, fill: "#FFD6EA" }, g);
   // roof planes
   el("path", { d: `M ${eaveL} ${eaveY} L ${peakX} ${peakY} L ${eaveR} ${eaveY} L ${eaveR - 10} ${eaveY + 36} L ${eaveL + 10} ${eaveY + 36} Z`, fill: "url(#shell-roof)", stroke: "#D63882", "stroke-width": 5, "stroke-linejoin": "round" }, g);
   // shingle rows
@@ -481,13 +489,10 @@ function drawRoof(parent) {
     const xr = peakX + (eaveR - peakX) * t;
     el("path", { d: `M ${xl} ${y} Q ${peakX} ${y + 14} ${xr} ${y}`, fill: "none", stroke: "#FFD6EA", "stroke-width": 5, opacity: 0.55 }, g);
   }
-  // cream fascia board + scalloped trim under the eaves
-  el("rect", { x: eaveL - 6, y: eaveY + 34, width: eaveR - eaveL + 12, height: 34, rx: 8, fill: "#FFF8F0", stroke: "#FFD6EA", "stroke-width": 3 }, g);
-  scallops(g, eaveL + 4, eaveR - 4, eaveY + 68, 15, "#FFF8F0");
-  el("rect", { x: eaveL - 6, y: eaveY + 34, width: eaveR - eaveL + 12, height: 7, fill: "#FFD55E" }, g);
-  // cream attic band connecting eaves to the top-floor ceiling line
-  el("rect", { x: left - 46, y: -28, width: right - left + 92, height: 28, fill: "#FFF8F0" }, g);
-  el("rect", { x: left - 46, y: -8, width: right - left + 92, height: 8, fill: "#FFD6EA" }, g);
+  // 3D scalloped roof eave / fascia trim (texture, undistorted)
+  const trimH = wu(SHELL_PX.roof);
+  // sit directly on top of the Floor 3 ceiling line (world y = 0)
+  el("rect", { x: eaveL - 6, y: -trimH, width: eaveR - eaveL + 12, height: trimH, fill: "url(#tex-roof-trim)", "data-testid": "roof-trim" }, g);
   // dormers
   for (const dx of [peakX - 760, peakX + 760]) {
     el("path", { d: `M ${dx - 90} -150 L ${dx} -236 L ${dx + 90} -150 Z`, fill: "#FF5CA8", stroke: "#D63882", "stroke-width": 4, "stroke-linejoin": "round" }, g);
@@ -508,184 +513,106 @@ function drawRoof(parent) {
   el("circle", { cx: peakX + 6, cy: peakY - 180, r: 12, fill: "#FFD55E" }, g);
 }
 
+// Slim 3D shell textures (Designer pack). Target on-screen sizes in CSS px; world
+// sizes are derived from the current camera scale so slabs stay slim at every zoom.
+const SHELL_PX = { floor: 30, ground: 32, wall: 30, roof: 38 };
+const SHELL_TEX = {
+  "tex-indoor-floor": { src: "assets/shell/cutaway-indoor-floor.webp", tw: 1024, th: 72, axis: "x" },
+  "tex-ground-soil": { src: "assets/shell/cutaway-ground-soil.webp", tw: 1024, th: 72, axis: "x" },
+  "tex-roof-trim": { src: "assets/shell/cutaway-roof-trim.webp", tw: 1024, th: 80, axis: "x" },
+  "tex-basement": { src: "assets/shell/cutaway-basement-wall.webp", tw: 1024, th: 256, axis: "x" },
+  "tex-indoor-wall": { src: "assets/shell/cutaway-indoor-wall.webp", tw: 72, th: 1024, axis: "y" },
+  "tex-elevator": { src: "assets/shell/cutaway-elevator-shaft.webp", tw: 160, th: 512, axis: "y" }
+};
+
+function shellScale() {
+  const s = state.camera && state.camera.scale;
+  return s && s > 0 ? s : 0.75;
+}
+// world units for a target CSS-pixel size
+function wu(px) { return px / shellScale(); }
+
+function shellTextureDefs() {
+  let out = "";
+  for (const [id, t] of Object.entries(SHELL_TEX)) {
+    out += `<pattern id="${id}" patternUnits="userSpaceOnUse" x="0" y="0" width="${t.tw}" height="${t.th}"><image href="${t.src}" x="0" y="0" width="${t.tw}" height="${t.th}" preserveAspectRatio="none"></image></pattern>`;
+  }
+  return out;
+}
+
+// Resize pattern tiles proportionally so textures are never stretched.
+function syncShellTextures() {
+  const svg = $("#scene");
+  if (!svg) return;
+  for (const [id, t] of Object.entries(SHELL_TEX)) {
+    const pat = svg.querySelector("#" + id);
+    if (!pat) continue;
+    let w, h;
+    if (t.axis === "x") {
+      const px = id === "tex-indoor-floor" ? SHELL_PX.floor : id === "tex-ground-soil" ? SHELL_PX.ground : id === "tex-roof-trim" ? SHELL_PX.roof : null;
+      h = px ? wu(px) : 150;
+      w = h * (t.tw / t.th);
+    } else {
+      w = id === "tex-indoor-wall" ? wu(SHELL_PX.wall) : (SHELL.shaftR - SHELL.shaftL);
+      h = w * (t.th / t.tw);
+    }
+    pat.setAttribute("width", w.toFixed(2));
+    pat.setAttribute("height", h.toFixed(2));
+    const img = pat.querySelector("image");
+    if (img) { img.setAttribute("width", w.toFixed(2)); img.setAttribute("height", h.toFixed(2)); }
+  }
+}
+
 function drawCutawaySlab(parent, seamY, label) {
   const { left, right, wall } = SHELL;
   const x1 = left - wall;
   const x2 = right + wall;
-  const top = seamY - 30;       // overlaps the floor edge of the room above
-  const bot = seamY + 104;      // overlaps the ceiling edge of the room below
+  const h = wu(SHELL_PX.floor);
+  const top = seamY - h / 2;
   const g = el("g", { class: "cutaway-slab", "data-testid": "cutaway-slab-" + label, "pointer-events": "none" }, parent);
-  // cast shadow below the slab
-  el("rect", { x: x1, y: bot, width: x2 - x1, height: 22, fill: "#3B2840", opacity: 0.16 }, g);
-  el("rect", { x: x1, y: bot + 22, width: x2 - x1, height: 14, fill: "#3B2840", opacity: 0.07 }, g);
-  // recessed warm cavity
-  el("rect", { x: x1, y: top, width: x2 - x1, height: bot - top, fill: "url(#shell-cavity)" }, g);
-
-  const cavTop = top + 18;
-  const cavBot = bot - 18;
-  const midY = (cavTop + cavBot) / 2;
-  // wooden floor joists seen in section, evenly spaced
-  const spacing = 170;
-  const joists = [];
-  for (let x = x1 + 110; x < x2 - 90; x += spacing) joists.push(x);
-  // cross-bracing (behind pipes) between every other pair of joists
-  for (let i = 1; i + 1 < joists.length; i += 3) {
-    const a = joists[i] + 34, b = joists[i + 1];
-    el("path", { d: "M " + a + " " + (cavBot - 4) + " L " + b + " " + (cavTop + 4), stroke: "#E2B27C", "stroke-width": 9, "stroke-linecap": "round" }, g);
-    el("path", { d: "M " + a + " " + (cavTop + 4) + " L " + b + " " + (cavBot - 4), stroke: "#D9A46E", "stroke-width": 9, "stroke-linecap": "round" }, g);
-  }
-  for (const jx of joists) {
-    el("rect", { x: jx + 4, y: cavTop + 3, width: 34, height: cavBot - cavTop, rx: 4, fill: "#3B2840", opacity: 0.18 }, g);
-    el("rect", { x: jx, y: cavTop, width: 34, height: cavBot - cavTop, rx: 4, fill: "url(#shell-joist)", stroke: "#8E5A36", "stroke-width": 2.5 }, g);
-    // end-grain rings
-    el("ellipse", { cx: jx + 17, cy: midY, rx: 10, ry: 20, fill: "none", stroke: "#A86E3E", "stroke-width": 2.5, opacity: 0.85 }, g);
-    el("ellipse", { cx: jx + 17, cy: midY, rx: 4.5, ry: 9, fill: "#B67C46", opacity: 0.9 }, g);
-  }
-  // plumbing: pastel rose-gold copper pipe across the upper cavity, mint pipe lower
-  const pipe = (y, h, grad, xa, xb, hi) => {
-    el("rect", { x: xa, y: y + 4, width: xb - xa, height: h, rx: h / 2, fill: "#3B2840", opacity: 0.16 }, g);
-    el("rect", { x: xa, y, width: xb - xa, height: h, rx: h / 2, fill: grad, stroke: hi, "stroke-width": 1.5 }, g);
-    el("rect", { x: xa + 8, y: y + h * 0.2, width: xb - xa - 16, height: Math.max(3, h * 0.2), rx: 2, fill: "#FFFFFF", opacity: 0.6 }, g);
-  };
-  const copperH = 24, mintH = 20;
-  const copperY = cavTop + 10;
-  const mintY = cavBot - 12 - mintH;
-  pipe(copperY, copperH, "url(#shell-copper)", x1 + 16, x2 - 16, "#B85A74");
-  const mintEnd = x2 - 520;
-  pipe(mintY, mintH, "url(#shell-mintpipe)", x1 + 16, mintEnd, "#3E9E7A");
-  // couplings / collars
-  for (let x = x1 + 380; x < x2 - 120; x += 510) {
-    el("rect", { x, y: copperY - 6, width: 22, height: copperH + 12, rx: 5, fill: "#E88AA4", stroke: "#B85A74", "stroke-width": 2.5 }, g);
-    el("rect", { x: x + 5, y: copperY - 3, width: 5, height: copperH + 6, fill: "#FFFFFF", opacity: 0.55 }, g);
-  }
-  for (let x = x1 + 620; x < mintEnd - 60; x += 510) {
-    el("rect", { x, y: mintY - 5, width: 20, height: mintH + 10, rx: 5, fill: "#5CC79E", stroke: "#3E9E7A", "stroke-width": 2.5 }, g);
-    el("rect", { x: x + 5, y: mintY - 2, width: 4, height: mintH + 4, fill: "#FFFFFF", opacity: 0.5 }, g);
-  }
-  // elbow + vertical riser dropping from the copper pipe
-  const rx = x2 - 470;
-  const elbow = (ex, y, h, color, w) => {
-    const cy = y + h / 2;
-    el("path", { d: "M " + (ex - 40) + " " + cy + " H " + ex + " Q " + (ex + 22) + " " + cy + " " + (ex + 22) + " " + (cy + 22) + " V " + (bot + 6), fill: "none", stroke: color, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-    el("path", { d: "M " + (ex - 40) + " " + (cy - w * 0.22) + " H " + ex + " Q " + (ex + 16) + " " + (cy - w * 0.22) + " " + (ex + 16) + " " + (cy + 22) + " V " + (bot + 6), fill: "none", stroke: "#FFFFFF", "stroke-width": 3.5, opacity: 0.5 }, g);
-  };
-  elbow(rx, copperY, copperH, "#D9788F", 24);
-  el("rect", { x: rx + 9, y: copperY + copperH + 30, width: 28, height: 14, rx: 4, fill: "#E88AA4", stroke: "#B85A74", "stroke-width": 2.5 }, g);
-  // mint elbow turning down at its right end
-  elbow(mintEnd - 22, mintY, mintH, "#5CC79E", 20);
-
-  // inner shadow depth at top & bottom of cavity
-  el("rect", { x: x1, y: top + 14, width: x2 - x1, height: 9, fill: "#3B2840", opacity: 0.24 }, g);
-  el("rect", { x: x1, y: bot - 23, width: x2 - x1, height: 9, fill: "#3B2840", opacity: 0.22 }, g);
-
-  // top baseboard (floor of room above) and bottom ceiling molding (room below)
-  el("rect", { x: x1, y: top, width: x2 - x1, height: 15, fill: "#FFF8F0" }, g);
-  el("rect", { x: x1, y: top + 13, width: x2 - x1, height: 5, fill: "#FF5CA8" }, g);
-  el("rect", { x: x1, y: bot - 15, width: x2 - x1, height: 15, fill: "#FFF8F0" }, g);
-  el("rect", { x: x1, y: bot - 18, width: x2 - x1, height: 5, fill: "#FF5CA8" }, g);
-  el("rect", { x: x1, y: top, width: x2 - x1, height: 3, fill: "#D9A46E", opacity: 0.7 }, g);
-
-  // floor-number badge on the left end of the slab
-  if (label) {
-    const bh = bot - top - 40;
-    el("rect", { x: x1 + 10, y: top + 20, width: 76, height: bh, rx: 18, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 5 }, g);
-    const t = el("text", { x: x1 + 48, y: (top + bot) / 2 + 15, "text-anchor": "middle", "font-size": 42, "font-weight": "900", fill: "#D63882", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
-    t.textContent = label;
-  }
+  el("rect", { x: x1, y: top + h, width: x2 - x1, height: h * 0.25, fill: "#3B2840", opacity: 0.14 }, g);
+  el("rect", { x: x1, y: top, width: x2 - x1, height: h, fill: "url(#tex-indoor-floor)" }, g);
 }
 
 function drawDivider(parent, x, yTop, yBot) {
-  const w = 30;
-  const g = el("g", { class: "wall-divider", "pointer-events": "none" }, parent);
-  el("rect", { x: x - w / 2 + 6, y: yTop, width: w, height: yBot - yTop, fill: "#3B2840", opacity: 0.12 }, g);
-  el("rect", { x: x - w / 2, y: yTop, width: w, height: yBot - yTop, fill: "url(#shell-wall)", stroke: "#F3D9C8", "stroke-width": 2 }, g);
-  el("rect", { x: x - w / 2, y: yTop, width: 5, height: yBot - yTop, fill: "#FFD6EA" }, g);
-  el("rect", { x: x + w / 2 - 5, y: yTop, width: 5, height: yBot - yTop, fill: "#FFD6EA" }, g);
-  // crown trim at top, baseboard at bottom
-  el("rect", { x: x - w / 2 - 8, y: yTop, width: w + 16, height: 16, rx: 4, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 3 }, g);
-  el("rect", { x: x - w / 2 - 8, y: yBot - 22, width: w + 16, height: 22, rx: 3, fill: "#FFF8F0", stroke: "#D9A46E", "stroke-width": 3 }, g);
+  const w = wu(SHELL_PX.wall);
+  const g = el("g", { class: "wall-divider", "data-testid": "wall-divider", "pointer-events": "none" }, parent);
+  el("rect", { x: x - w / 2 + w * 0.18, y: yTop, width: w, height: yBot - yTop, fill: "#3B2840", opacity: 0.12 }, g);
+  el("rect", { x: x - w / 2, y: yTop, width: w, height: yBot - yTop, fill: "url(#tex-indoor-wall)" }, g);
 }
 
 function drawSideWall(parent, x, yTop, yBot) {
-  const { wall } = SHELL;
-  el("rect", { x, y: yTop, width: wall, height: yBot - yTop, fill: "url(#shell-wall)", "pointer-events": "none" }, parent);
-  el("rect", { x: x + wall / 2 - 3, y: yTop, width: 6, height: yBot - yTop, fill: "#FFD6EA", "pointer-events": "none" }, parent);
-  el("rect", { x, y: yTop, width: wall, height: yBot - yTop, fill: "none", stroke: "#FF5CA8", "stroke-width": 4, "pointer-events": "none" }, parent);
+  const w = wu(SHELL_PX.wall);
+  // x is the left edge of the old exterior wall slot; keep the outer edge aligned
+  const outerRight = x < SHELL.left ? x + SHELL.wall : null;
+  const rx = outerRight !== null ? outerRight - w : x;
+  const g = el("g", { class: "side-wall", "pointer-events": "none" }, parent);
+  el("rect", { x: rx, y: yTop, width: w, height: yBot - yTop, fill: "url(#tex-indoor-wall)" }, g);
+  el("rect", { x: rx, y: yTop, width: w, height: yBot - yTop, fill: "none", stroke: "#D9A46E", "stroke-width": 2, opacity: 0.7 }, g);
 }
 
 function drawElevatorShaft(parent) {
   const { shaftL, shaftR, bottom } = SHELL;
   const g = el("g", { id: "dollhouse-elevator-shaft", "data-testid": "dollhouse-elevator-shaft", "pointer-events": "none" }, parent);
   const top = -40;
-  el("rect", { x: shaftL, y: top, width: shaftR - shaftL, height: bottom - top + 40, fill: "url(#shell-shaft)" }, g);
-  // shaft interior shading
-  el("rect", { x: shaftL + 26, y: top + 60, width: shaftR - shaftL - 52, height: bottom - top - 30, rx: 18, fill: "#E58FBA", opacity: 0.55 }, g);
-  // gold / rose rails
-  for (const rx of [shaftL + 34, shaftR - 44]) {
-    el("rect", { x: rx, y: top + 60, width: 10, height: bottom - top - 30, rx: 5, fill: "#FFD55E", stroke: "#E0A82E", "stroke-width": 2 }, g);
-  }
-  // landing lines + floor badges at each floor
-  const floors = [[3, 0, 620], [2, 620, 1240], [1, 1240, 1880]];
-  for (const [n, y0, y1] of floors) {
-    const mid = (y0 + y1) / 2;
-    // little cab parked at each landing, subtle
-    el("rect", { x: shaftL + 50, y: y1 - 150, width: shaftR - shaftL - 100, height: 120, rx: 14, fill: "#FF5CA8", opacity: 0.35 }, g);
+  el("rect", { x: shaftL, y: top, width: shaftR - shaftL, height: bottom - top + 40, fill: "url(#tex-elevator)" }, g);
+  const floors = [[3, 0], [2, 620], [1, 1240]];
+  for (const [n, y0] of floors) {
     el("circle", { cx: (shaftL + shaftR) / 2, cy: y0 + 70, r: 30, fill: "#FFF8F0", stroke: "#FFD55E", "stroke-width": 6 }, g);
     const t = el("text", { x: (shaftL + shaftR) / 2, y: y0 + 81, "text-anchor": "middle", "font-size": 34, "font-weight": "900", fill: "#D63882", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
     t.textContent = String(n);
   }
-  // scalloped arch canopy at top of shaft
   el("path", { d: `M ${shaftL - 16} ${top + 40} V ${top - 20} Q ${(shaftL + shaftR) / 2} ${top - 150} ${shaftR + 16} ${top - 20} V ${top + 40} Z`, fill: "#FF5CA8", stroke: "#D63882", "stroke-width": 4 }, g);
   scallops(g, shaftL - 16, shaftR + 16, top + 40, 14, "#FFF8F0");
   el("rect", { x: shaftL - 16, y: top + 34, width: shaftR - shaftL + 32, height: 8, fill: "#FFD55E" }, g);
-  // outer gold trim
-  el("rect", { x: shaftL, y: top, width: shaftR - shaftL, height: bottom - top + 40, fill: "none", stroke: "#FFD55E", "stroke-width": 6 }, g);
 }
 
-
 function drawGroundCrossSection(parent, seamY, label, x1, x2) {
-  const top = seamY - 30;
-  const bot = seamY + 104;
+  const h = wu(SHELL_PX.ground);
+  // grass top overlaps the floor edge above by a hair so there is no gap/halo
+  const top = seamY - h * 0.12;
   const g = el("g", { class: "ground-section", "data-testid": "ground-section-" + (label || "base"), "pointer-events": "none" }, parent);
-  el("rect", { x: x1, y: bot, width: x2 - x1, height: 22, fill: "#3B2840", opacity: 0.14 }, g);
-  // soil layers: topsoil, rich earth, deeper clay
-  el("rect", { x: x1, y: top, width: x2 - x1, height: bot - top, fill: "#8B5A3C" }, g);
-  el("rect", { x: x1, y: top + 34, width: x2 - x1, height: 36, fill: "#A06A45" }, g);
-  el("rect", { x: x1, y: top + 70, width: x2 - x1, height: bot - top - 70, fill: "#7A4E33" }, g);
-  // wavy boundaries between soil layers
-  let d1 = "M " + x1 + " " + (top + 34);
-  for (let x = x1; x < x2; x += 120) d1 += " Q " + (x + 60) + " " + (top + 28 + ((x / 120) % 2) * 12) + " " + Math.min(x + 120, x2) + " " + (top + 34);
-  el("path", { d: d1, fill: "none", stroke: "#6E452C", "stroke-width": 3, opacity: 0.5 }, g);
-  // tiny roots dangling from the turf
-  for (let x = x1 + 40; x < x2 - 20; x += 95) {
-    const ry = top + 26;
-    el("path", { d: "M " + x + " " + ry + " q -6 16 -2 30 m 2 -30 q 8 14 4 34 m -4 -34 q 1 20 10 26", fill: "none", stroke: "#E8D3A8", "stroke-width": 2.5, "stroke-linecap": "round", opacity: 0.75 }, g);
-  }
-  // pebbles
-  const peb = ["#D9C3A5", "#C9B7C8", "#E8D8C0", "#B9A48E", "#F1E4D2"];
-  let k = 0;
-  for (let x = x1 + 70; x < x2 - 30; x += 130) {
-    const yy = top + 48 + ((k * 37) % 44);
-    el("ellipse", { cx: x, cy: yy, rx: 11 + (k % 3) * 3, ry: 8 + (k % 2) * 2, fill: peb[k % peb.length], stroke: "#6E452C", "stroke-width": 1.5, opacity: 0.95 }, g);
-    el("ellipse", { cx: x - 3, cy: yy - 2, rx: 3, ry: 2, fill: "#FFFFFF", opacity: 0.45 }, g);
-    k++;
-  }
-  // lush grass turf on top with little blades
-  el("rect", { x: x1, y: top, width: x2 - x1, height: 26, fill: "#7CE0B8" }, g);
-  el("rect", { x: x1, y: top, width: x2 - x1, height: 10, fill: "#9BE6BF" }, g);
-  let blades = "";
-  for (let x = x1 + 6; x < x2 - 6; x += 22) {
-    blades += "M " + x + " " + (top + 26) + " l 4 -12 l 4 12 M " + (x + 10) + " " + (top + 26) + " l 3 -8 l 4 8 ";
-  }
-  el("path", { d: blades, fill: "none", stroke: "#5CC79E", "stroke-width": 3, "stroke-linecap": "round" }, g);
-  el("rect", { x: x1, y: top + 24, width: x2 - x1, height: 4, fill: "#4E9E72", opacity: 0.6 }, g);
-  // bottom edge trim
-  el("rect", { x: x1, y: bot - 8, width: x2 - x1, height: 8, fill: "#5E3A24", opacity: 0.7 }, g);
-  if (label) {
-    el("rect", { x: x1 + 10, y: top + 36, width: 76, height: bot - top - 56, rx: 18, fill: "#FFF8F0", stroke: "#7CE0B8", "stroke-width": 5 }, g);
-    const t = el("text", { x: x1 + 48, y: (top + bot) / 2 + 16, "text-anchor": "middle", "font-size": 40, "font-weight": "900", fill: "#3E8E6A", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
-    t.textContent = label;
-  }
+  el("rect", { x: x1, y: top, width: x2 - x1, height: h, fill: "url(#tex-ground-soil)" }, g);
 }
 
 function drawBaseAndYard(parent) {
@@ -693,12 +620,16 @@ function drawBaseAndYard(parent) {
   const g = el("g", { id: "dollhouse-base", "pointer-events": "none" }, parent);
   // patio / fence transition around the outdoor yard
   const fy = bottom + 96;
-  el("rect", { x: -260, y: fy + 26, width: right + 560, height: 10, fill: "#FFF8F0", opacity: 0.9 }, g);
+  for (const [fx1, fx2] of [[-260, left - 60], [right + 60, right + 300]]) {
+    el("rect", { x: fx1, y: fy + 26, width: fx2 - fx1, height: 10, fill: "#FFF8F0", opacity: 0.9 }, g);
+  }
   for (let x = -250; x < right + 280; x += 70) {
     if (x > left - 60 && x < right + 60) continue;
     el("path", { d: `M ${x} ${fy + 70} V ${fy + 8} L ${x + 14} ${fy - 10} L ${x + 28} ${fy + 8} V ${fy + 70} Z`, fill: "#FFF8F0", stroke: "#F3D9C8", "stroke-width": 2 }, g);
   }
-  el("rect", { x: -260, y: fy + 4, width: right + 560, height: 8, fill: "#FFF8F0", opacity: 0.9 }, g);
+  for (const [fx1, fx2] of [[-260, left - 60], [right + 60, right + 300]]) {
+    el("rect", { x: fx1, y: fy + 4, width: fx2 - fx1, height: 8, fill: "#FFF8F0", opacity: 0.9 }, g);
+  }
   // little archway sign over yard entrance on the left
   void outBottom;
 }
@@ -732,6 +663,10 @@ function drawDollhouseShell() {
   drawGroundCrossSection(shell, 1880, "1F", SHELL.left - SHELL.wall, SHELL.right + SHELL.wall);
   drawBaseAndYard(shell);
   drawGroundCrossSection(shell, SHELL.outBottom, null, SHELL.shaftL - 30, SHELL.right + SHELL.wall + 30);
+  // basement foundation (cinder-block texture) under the outdoor ground cutaway
+  const bx1 = SHELL.shaftL - 30, bx2 = SHELL.right + SHELL.wall + 30;
+  const bTop = SHELL.outBottom - wu(SHELL_PX.ground) * 0.12 + wu(SHELL_PX.ground);
+  el("rect", { x: bx1, y: bTop, width: bx2 - bx1, height: 150, fill: "url(#tex-basement)", "data-testid": "basement-wall", "pointer-events": "none" }, shell);
 }
 
 // ---------------------------------------------------------------- SVG World Rendering (L0-L3)
@@ -744,7 +679,7 @@ function renderWorld() {
     defs = el("defs");
     svg.insertBefore(defs, world);
   }
-  defs.innerHTML = patternDefs() + shellDefs();
+  defs.innerHTML = patternDefs() + shellDefs() + shellTextureDefs();
 
   // L0: Pastel Malibu backdrop (sky, clouds, palms, lawn)
   const l0 = el("g", { id: "layer-l0" }, world);
@@ -1108,66 +1043,82 @@ function frameSpanY(def) {
   return { top, bot };
 }
 
+// Visible vertical band of the stage (SVG px) between its top and the station dock.
+function visibleBandY(rect) {
+  const top = 6;
+  let bottom = rect.height - 6;
+  const dock = $("#station-dock");
+  const stage = $("#stage");
+  if (dock && stage && dock.children.length) {
+    const d = dock.getBoundingClientRect();
+    const st = stage.getBoundingClientRect();
+    if (d.height > 0) bottom = Math.min(bottom, d.top - st.top - 6);
+  }
+  return { top, bottom, h: Math.max(160, bottom - top) };
+}
+
+// Slim cutaway thickness (CSS px) above and below the active room.
+// Distance (CSS px) from the room edge to the outer edge of the cutaway above/below.
+function frameBandsPx(def) {
+  const top = def.floor === "floor_3" ? SHELL_PX.roof
+    : def.floor === "outdoor" ? SHELL_PX.ground * 0.12
+    : SHELL_PX.floor / 2;
+  const bot = (def.floor === "floor_1" || def.floor === "outdoor") ? SHELL_PX.ground * 0.88 : SHELL_PX.floor / 2;
+  return { top, bot };
+}
+
 function framedCamera(roomId, rect) {
   const def = roomById(state.data, roomId) || state.data.rooms[0];
   const r = def.rect;
   const rail = railWidth();
-  const span = frameSpanY(def);
-  if (isPhonePortrait(rect)) {
-    const view = phoneView(rect);
-    const frameH = span.bot - span.top;
-    let scale = view.h / frameH;
-    // Never zoom out so far that the room becomes a thin strip.
-    scale = Math.max(scale, view.w / 900);
-    const b = phonePanBounds(def, scale, view);
-    if (state.panRoom !== def.id || state.panWorldX == null) {
-      state.panRoom = def.id;
-      // Start centered on the active doll (or room middle) so the characters are on screen.
+  const band = visibleBandY(rect);
+  const bp = frameBandsPx(def);
+  // Scale so the active room + slim cutaways fill the visible band: 90%+ of the
+  // height belongs to the room, and the next floor above/below stays out of view.
+  let scale = (band.h - bp.top - bp.bot) / r.h;
+  scale = Math.max(0.2, scale);
+  const worldTop = r.y - bp.top / scale;
+  const y = band.top - worldTop * scale;
+
+  const phone = isPhonePortrait(rect);
+  const margin = phone ? 6 : 10;
+  const left = rail + margin;
+  const right = rect.width - margin;
+  const availW = Math.max(120, right - left);
+  const visW = availW / scale;
+  // Pan across the whole floor so the vertical wall cutaway and a peek of the
+  // neighbouring room can be reached; include the elevator shaft on the left.
+  const floorRooms = roomsOnFloor(def.floor);
+  const fL = Math.min(...floorRooms.map((q) => q.rect.x));
+  const fR = Math.max(...floorRooms.map((q) => q.rect.x + q.rect.w));
+  const lo = Math.min(fL - 150, fL - 40);
+  const hi = Math.max(lo, fR + 40 - visW);
+  if (state.panRoom !== def.id || state.panWorldX == null) {
+    state.panRoom = def.id;
+    if (phone) {
       const rs = state.house.rooms[def.id];
       const activeId = state.house.activeDollId || "aria";
       const doll = rs && rs.items.find((it) => it.id === activeId);
-      const focus = def.rect.x + (doll ? doll.x : r.w / 2);
-      state.panWorldX = clamp(focus - b.visW / 2, b.lo, b.hi);
+      const focus = r.x + (doll ? doll.x : r.w / 2);
+      state.panWorldX = focus - visW / 2;
+    } else {
+      state.panWorldX = r.x + r.w / 2 - visW / 2;
     }
-    state.panWorldX = clamp(state.panWorldX, b.lo, b.hi);
-    let panX = state.panWorldX;
-    if (b.hi <= b.lo + 1) panX = (def.rect.x + def.rect.w / 2) - b.visW / 2;
-    const x = view.left - panX * scale;
-    const y = view.top + (view.h - frameH * scale) / 2 - span.top * scale;
-    return { x, y, scale, phone: true };
   }
-  // Tablet / landscape & iPad portrait: fit the active room width (whole room visible),
-  // then align the top of the cutaway slab above the active floor with the top of the stage
-  // so no sliver of the floor above shows; leftover space below shows the slab + yard.
-  const margin = 10;
-  const left = rail + margin;
-  const right = rect.width - margin;
-  const availW = Math.max(160, right - left);
-  const availH = Math.max(160, rect.height - 92 - 6);
-  let scale = availW / (r.w + 8);
-  if (def.floor === "floor_3") scale = Math.min(scale, availH / (span.bot - span.top));
-  const x = left + (availW - r.w * scale) / 2 - r.x * scale;
-  let y;
-  if (def.floor === "floor_3") {
-    y = 6 - span.top * scale; // show the peaked roof above Floor 3
-  } else {
-    y = -12 - span.top * scale; // tuck the thin strip of the floor above off the top edge
-  }
-  state.panBounds = null;
-  return { x, y, scale };
+  let panX = clamp(state.panWorldX, lo, hi);
+  if (hi <= lo + 1) panX = (fL + fR) / 2 - visW / 2;
+  state.panWorldX = panX;
+  const x = left - panX * scale;
+  state.panBounds = { lo, hi, visW };
+  return { x, y, scale, phone };
 }
 
 function panPhoneBy(dxScreen) {
   const rect = $("#stage").getBoundingClientRect();
   if (!state.camera) return;
   const def = currentDef();
-  let b;
-  if (isPhonePortrait(rect)) {
-    b = phonePanBounds(def, state.camera.scale, phoneView(rect));
-  } else {
-    if (!state.panBounds) return;
-    b = state.panBounds;
-  }
+  if (!state.panBounds) return;
+  const b = state.panBounds;
   state.panWorldX = clamp((state.panWorldX == null ? b.lo : state.panWorldX) - dxScreen / state.camera.scale, b.lo, b.hi);
   state.camera = framedCamera(def.id, rect);
   applyCamera();
@@ -1186,6 +1137,11 @@ function applyCamera() {
   const c = state.camera;
   const world = $("#world");
   if (world) world.setAttribute("transform", `translate(${c.x.toFixed(1)}, ${c.y.toFixed(1)}) scale(${c.scale.toFixed(4)})`);
+  if (c && Math.abs((state.shellScaleDrawn || 0) - c.scale) > 0.0005 && $("#layer-shell")) {
+    state.shellScaleDrawn = c.scale;
+    syncShellTextures();
+    drawDollhouseShell();
+  }
 }
 
 function goToRoom(roomId, animate = true) {
@@ -1259,10 +1215,8 @@ function phoneCanPan(dir) {
   const rect = $("#stage").getBoundingClientRect();
   if (!state.camera) return false;
   const def = currentDef();
-  let b;
-  if (isPhonePortrait(rect)) b = phonePanBounds(def, state.camera.scale, phoneView(rect));
-  else if (state.panBounds) b = state.panBounds;
-  else return false;
+  if (!state.panBounds) return false;
+  const b = state.panBounds;
   const cur = state.panWorldX == null ? b.lo : state.panWorldX;
   return dir > 0 ? cur < b.hi - 2 : cur > b.lo + 2;
 }
@@ -2133,7 +2087,8 @@ function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(CHANGELOG_KEY); } catch {}
   if (seen === state.version) return;
-  $("#whats-new-list").innerHTML = CHANGELOG.items.map((it) => `<li><span>${it.icon}</span></li>`).join("");
+  const items = state.version === "1.0.1" && CHANGELOG.v101 ? CHANGELOG.v101 : CHANGELOG.items;
+  $("#whats-new-list").innerHTML = items.map((it) => `<li><span>${it.icon}</span>${it.text ? `<span class="whats-text"> ${it.text}</span>` : ""}</li>`).join("");
   $("#whats-new").hidden = false;
 }
 

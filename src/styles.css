@@ -400,6 +400,7 @@ html, body {
 .whats-card { text-align: center; max-width: 440px; }
 .whats-hero { font-size: 56px; margin-bottom: 8px; }
 #whats-new-list { list-style: none; padding-left: 0; margin-left: 0; }
+#whats-new-list li { margin: 6px 0; font-size: 17px; font-weight: 700; color: var(--ink); }
 .limb { transform-box: fill-box; transform-origin: 50% 0%; }
 .pose-walk .leg-l { animation: strideL 0.34s ease-in-out infinite alternate; }
 .pose-walk .leg-r { animation: strideR 0.34s ease-in-out infinite alternate; }
@@ -492,9 +493,11 @@ html, body {
   gap: 14px;
   padding: 64px 7px 18px;
   border-radius: 0 26px 26px 0;
-  background:
-    linear-gradient(90deg, #E0A82E 0 5px, transparent 5px calc(100% - 7px), #E0A82E calc(100% - 7px)),
-    linear-gradient(90deg, #FFD6EA 0%, #F6B6D6 45%, #FFC4DF 100%);
+  background-color: #F8E3D6;
+  background-image: url("../assets/shell/cutaway-elevator-shaft.webp");
+  background-repeat: repeat-y;
+  background-position: center top;
+  background-size: 100% auto; /* keep 160:512 aspect, undistorted */
   border-top: 6px solid #FFD55E;
   box-shadow: 6px 0 16px rgba(59, 40, 64, 0.18), inset -10px 0 18px rgba(214, 56, 130, 0.18);
 }
