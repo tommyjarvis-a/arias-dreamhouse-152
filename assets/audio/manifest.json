@@ -4,7 +4,7 @@
     "m4a",
     "mp3"
   ],
-  "note": "Phase 1 audio pack wired: 4-stem main theme + 9 core multi-take SFX groups are ready. Room-specific BGM files and Phase 2 mixer stems stay pending; rooms use the adaptive 4-stem theme. Pending entries are never requested.",
+  "note": "v1b audio: 4-stem main theme, 5 per-room loops, 9 core SFX groups and 13 specialty SFX groups are ready. Legacy per-room bgm.* slots and Phase 2 mixer stems stay pending. salon.snip stays pending.",
   "events": {
     "ui.tap": {
       "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
@@ -526,6 +526,292 @@
           "mp3": "assets/audio/sfx/sfx_kitchen_mix_04.mp3"
         }
       ]
+    },
+    "sfx_keurig_brew": {
+      "m4a": "assets/audio/sfx/sfx_keurig_brew_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_keurig_brew_01.mp3",
+      "status": "ready",
+      "group": "sfx_keurig_brew",
+      "defaultGain": 0.86,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_keurig_brew_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_keurig_brew_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_keurig_brew_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_keurig_brew_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_keurig_brew_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_keurig_brew_03.mp3"
+        }
+      ]
+    },
+    "sfx_whipped_cream": {
+      "m4a": "assets/audio/sfx/sfx_whipped_cream_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_whipped_cream_01.mp3",
+      "status": "ready",
+      "group": "sfx_whipped_cream",
+      "defaultGain": 0.82,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_whipped_cream_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_whipped_cream_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_whipped_cream_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_whipped_cream_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_whipped_cream_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_whipped_cream_03.mp3"
+        }
+      ]
+    },
+    "sfx_cash_register": {
+      "m4a": "assets/audio/sfx/sfx_cash_register_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_cash_register_01.mp3",
+      "status": "ready",
+      "group": "sfx_cash_register",
+      "defaultGain": 0.9,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_cash_register_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_cash_register_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_cash_register_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_cash_register_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_cash_register_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_cash_register_03.mp3"
+        }
+      ]
+    },
+    "sfx_flower_wrap": {
+      "m4a": "assets/audio/sfx/sfx_flower_wrap_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_flower_wrap_01.mp3",
+      "status": "ready",
+      "group": "sfx_flower_wrap",
+      "defaultGain": 0.85,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_flower_wrap_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_flower_wrap_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_flower_wrap_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_flower_wrap_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_flower_wrap_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_flower_wrap_03.mp3"
+        }
+      ]
+    },
+    "sfx_stethoscope_heartbeat": {
+      "m4a": "assets/audio/sfx/sfx_stethoscope_heartbeat_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_stethoscope_heartbeat_01.mp3",
+      "status": "ready",
+      "group": "sfx_stethoscope_heartbeat",
+      "defaultGain": 0.88,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_stethoscope_heartbeat_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_stethoscope_heartbeat_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_stethoscope_heartbeat_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_stethoscope_heartbeat_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_stethoscope_heartbeat_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_stethoscope_heartbeat_03.mp3"
+        }
+      ]
+    },
+    "sfx_sports_swish": {
+      "m4a": "assets/audio/sfx/sfx_sports_swish_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_sports_swish_01.mp3",
+      "status": "ready",
+      "group": "sfx_sports_swish",
+      "defaultGain": 0.86,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_swish_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_swish_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_swish_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_swish_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_swish_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_swish_03.mp3"
+        }
+      ]
+    },
+    "sfx_sports_kick": {
+      "m4a": "assets/audio/sfx/sfx_sports_kick_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_sports_kick_01.mp3",
+      "status": "ready",
+      "group": "sfx_sports_kick",
+      "defaultGain": 0.88,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_kick_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_kick_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_kick_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_kick_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_kick_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_kick_03.mp3"
+        }
+      ]
+    },
+    "sfx_sports_bat_crack": {
+      "m4a": "assets/audio/sfx/sfx_sports_bat_crack_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_sports_bat_crack_01.mp3",
+      "status": "ready",
+      "group": "sfx_sports_bat_crack",
+      "defaultGain": 0.9,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_bat_crack_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_bat_crack_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_bat_crack_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_bat_crack_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_bat_crack_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_bat_crack_03.mp3"
+        }
+      ]
+    },
+    "sfx_sports_cheer": {
+      "m4a": "assets/audio/sfx/sfx_sports_cheer_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_sports_cheer_01.mp3",
+      "status": "ready",
+      "group": "sfx_sports_cheer",
+      "defaultGain": 0.94,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_cheer_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_cheer_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_cheer_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_cheer_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_sports_cheer_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_sports_cheer_03.mp3"
+        }
+      ]
+    },
+    "sfx_stork_sparkle": {
+      "m4a": "assets/audio/sfx/sfx_stork_sparkle_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_stork_sparkle_01.mp3",
+      "status": "ready",
+      "group": "sfx_stork_sparkle",
+      "defaultGain": 0.94,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_stork_sparkle_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_stork_sparkle_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_stork_sparkle_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_stork_sparkle_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_stork_sparkle_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_stork_sparkle_03.mp3"
+        }
+      ]
+    },
+    "sfx_baby_giggle_chime": {
+      "m4a": "assets/audio/sfx/sfx_baby_giggle_chime_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_baby_giggle_chime_01.mp3",
+      "status": "ready",
+      "group": "sfx_baby_giggle_chime",
+      "defaultGain": 0.88,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_baby_giggle_chime_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_baby_giggle_chime_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_baby_giggle_chime_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_baby_giggle_chime_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_baby_giggle_chime_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_baby_giggle_chime_03.mp3"
+        }
+      ]
+    },
+    "sfx_baby_bottle": {
+      "m4a": "assets/audio/sfx/sfx_baby_bottle_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_baby_bottle_01.mp3",
+      "status": "ready",
+      "group": "sfx_baby_bottle",
+      "defaultGain": 0.82,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_baby_bottle_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_baby_bottle_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_baby_bottle_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_baby_bottle_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_baby_bottle_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_baby_bottle_03.mp3"
+        }
+      ]
+    },
+    "sfx_santa_sleigh_bells": {
+      "m4a": "assets/audio/sfx/sfx_santa_sleigh_bells_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_santa_sleigh_bells_01.mp3",
+      "status": "ready",
+      "group": "sfx_santa_sleigh_bells",
+      "defaultGain": 0.92,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_santa_sleigh_bells_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_santa_sleigh_bells_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_santa_sleigh_bells_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_santa_sleigh_bells_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_santa_sleigh_bells_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_santa_sleigh_bells_03.mp3"
+        }
+      ]
     }
   },
   "music": {
@@ -606,6 +892,63 @@
       "mp3": "assets/audio/music/sports_zone.mp3",
       "loop": true,
       "status": "pending"
+    },
+    "mus_bedroom_lullaby": {
+      "m4a": "assets/audio/music/mus_bedroom_lullaby.m4a",
+      "mp3": "assets/audio/music/mus_bedroom_lullaby.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 38.394737,
+      "status": "ready",
+      "title": "Dreamy Nursery Lullaby",
+      "aliases": [
+        "mus_baby_lullaby"
+      ]
+    },
+    "mus_coffee_bouncy": {
+      "m4a": "assets/audio/music/mus_coffee_bouncy.m4a",
+      "mp3": "assets/audio/music/mus_coffee_bouncy.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 36.055556,
+      "status": "ready",
+      "title": "Sunlit Caf\u00e9 Bounce"
+    },
+    "mus_winter_cozy": {
+      "m4a": "assets/audio/music/mus_winter_cozy.m4a",
+      "mp3": "assets/audio/music/mus_winter_cozy.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 34.785714,
+      "status": "ready",
+      "title": "Fireside Snowglobe Waltz"
+    },
+    "mus_santa_festive": {
+      "m4a": "assets/audio/music/mus_santa_festive.m4a",
+      "mp3": "assets/audio/music/mus_santa_festive.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 32.5,
+      "status": "ready",
+      "title": "Santa's Sleigh-Bell Joy"
+    },
+    "mus_playground_happy": {
+      "m4a": "assets/audio/music/mus_playground_happy.m4a",
+      "mp3": "assets/audio/music/mus_playground_happy.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 31.97541,
+      "status": "ready",
+      "title": "Sunny Playground Bounce"
+    },
+    "mus_baby_lullaby": {
+      "m4a": "assets/audio/music/mus_bedroom_lullaby.m4a",
+      "mp3": "assets/audio/music/mus_bedroom_lullaby.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 38.394737,
+      "status": "ready",
+      "aliasOf": "mus_bedroom_lullaby"
     }
   },
   "stems": {
@@ -758,5 +1101,18 @@
         "dreamhouse.L4_sparkle"
       ]
     }
-  }
+  },
+  "roomMusicMap": {
+    "living_room": "dreamhouse_main",
+    "bedroom": "mus_bedroom_lullaby",
+    "coffee_shop": "mus_coffee_bouncy",
+    "flower_shop": "mus_coffee_bouncy",
+    "art_room": "mus_coffee_bouncy",
+    "winter_room": "mus_winter_cozy",
+    "doctors_office": "dreamhouse_main",
+    "playground": "mus_playground_happy",
+    "sports_zone": "mus_playground_happy"
+  },
+  "santaMusic": "mus_santa_festive",
+  "sourceVersion": "1.1.0"
 }

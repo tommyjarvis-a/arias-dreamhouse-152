@@ -404,3 +404,24 @@ export function replayStoryline(house) {
   }
   return house.story;
 }
+
+// v1b specialty SFX ids (playback lives in main.js / audio.js).
+export const SPORT_SFX = Object.freeze({
+  basketball: "sfx_sports_swish",
+  soccer: "sfx_sports_kick",
+  baseball: "sfx_sports_bat_crack",
+  softball: "sfx_sports_bat_crack"
+});
+
+export const SPECIALTY_SFX = Object.freeze({
+  keurigBrew: "sfx_keurig_brew",
+  whippedCream: "sfx_whipped_cream",
+  cashRegister: "sfx_cash_register",
+  flowerWrap: "sfx_flower_wrap",
+  stethoscope: "sfx_stethoscope_heartbeat",
+  sportsCheer: "sfx_sports_cheer",
+  storkSparkle: "sfx_stork_sparkle",
+  babyGiggle: "sfx_baby_giggle_chime",
+  babyBottle: "sfx_baby_bottle",
+  santaSleighBells: "sfx_santa_sleigh_bells"
+});

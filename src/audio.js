@@ -79,6 +79,10 @@ export class AudioManager {
     this._lastTake = new Map();
     this._groupVoices = new Map();
     this._themeRoom = null;
+    this._santaVisit = false;
+    this._loopKey = null;
+    this._loopToken = 0;
+    this._musicTarget = null;
     this._themeStarted = false;
     this._themeStartAt = 0;
     this._themeStarting = null;
@@ -98,7 +102,7 @@ export class AudioManager {
       if (!json || typeof json !== "object") { this.manifestLoaded = false; return null; }
       this.manifest = json;
       this.manifestLoaded = true;
-      if (this._themeRoom && this.unlocked) this.applyRoomStems(this._themeRoom).catch(() => {});
+      if (this._themeRoom && this.unlocked) this.applyRoomMusic(this._themeRoom).catch(() => {});
       return this.manifest;
     } catch {
       this.manifestLoaded = false;
@@ -208,7 +212,7 @@ export class AudioManager {
     } catch {
       this.unlocked = false;
     }
-    if (this.unlocked && this._themeRoom) this.applyRoomStems(this._themeRoom).catch(() => {});
+    if (this.unlocked && this._themeRoom) this.applyRoomMusic(this._themeRoom).catch(() => {});
     return this.unlocked;
   }
 
@@ -454,14 +458,116 @@ export class AudioManager {
   setRoomBgm(roomId, fadeMs = 800) {
     if (typeof roomId !== "string" || !roomId) return Promise.resolve();
     const room = roomId.startsWith("bgm.") ? roomId.slice(4) : roomId;
+    const map = this.manifest && this.manifest.roomMusicMap;
     const theme = this.manifest && this.manifest.mainTheme;
-    if (theme && theme.roomStemPresets && theme.roomStemPresets[room]) {
+    if ((map && map[room]) || (theme && theme.roomStemPresets && theme.roomStemPresets[room])) {
       this._themeRoom = room;
-      return this.applyRoomStems(room).catch(() => {});
+      this._musicFadeMs = Number.isFinite(fadeMs) ? Math.max(0, fadeMs) : 800;
+      return this.applyRoomMusic(room).catch(() => {});
     }
     const key = roomId.startsWith("bgm.") ? roomId : "bgm." + roomId;
     const ms = Number.isFinite(fadeMs) ? Math.max(0, fadeMs) : 800;
     return this.crossfadeTo(key, ms / 1000).catch(() => {});
+  }
+
+  /** Santa seasonal event swaps winter_room to mus_santa_festive while the visit is active. */
+  setSantaVisit(active) {
+    this._santaVisit = !!active;
+    if (this._themeRoom === "winter_room") return this.applyRoomMusic("winter_room").catch(() => {});
+    return Promise.resolve();
+  }
+
+  desiredTrack(roomId) {
+    if (roomId === "winter_room" && this._santaVisit) {
+      return (this.manifest && this.manifest.santaMusic) || "mus_santa_festive";
+    }
+    const map = this.manifest && this.manifest.roomMusicMap;
+    if (map && map[roomId]) return map[roomId];
+    return "dreamhouse_main";
+  }
+
+  fadeStemBed(gain, fadeMs) {
+    for (const key of this.themeStemKeys()) {
+      if (this.stems.has(key)) this.setStemGain(key, gain, fadeMs);
+    }
+  }
+
+  async applyRoomMusic(roomId) {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    this._themeRoom = roomId;
+    if (!this.unlocked && ctx.state !== "running") return false;
+    const track = this.desiredTrack(roomId);
+    const fadeMs = Number.isFinite(this._musicFadeMs) ? this._musicFadeMs : 800;
+    if (track === "dreamhouse_main") {
+      this.fadeOutLoop(fadeMs);
+      const ok = await this.applyRoomStems(roomId);
+      this._musicTarget = "dreamhouse_main";
+      return ok;
+    }
+    // Per-room single-file loop: duck the stem bed, crossfade the loop.
+    this.fadeStemBed(0, fadeMs);
+    return this.crossfadeLoop(track, fadeMs);
+  }
+
+  fadeOutLoop(fadeMs) {
+    if (!this.bgm) {
+      this._loopKey = null;
+      return;
+    }
+    this._loopToken++;
+    this.fadeOutNode(this.bgm, this.bgmGain, Math.max(0, fadeMs) / 1000);
+    this.bgm = null;
+    this.bgmGain = null;
+    this._loopKey = null;
+  }
+
+  async crossfadeLoop(track, fadeMs) {
+    if (this._loopKey === track && this.bgm) {
+      this.activeBgm = track;
+      this.bgmKey = track;
+      this._musicTarget = track;
+      return true;
+    }
+    const found = this.findEntry(track, ["music"]);
+    const candidates = audioCandidates(found && found.entry, this.prefersM4a());
+    if (!candidates.length) return false;
+    const token = ++this._loopToken;
+    const old = this.bgm;
+    const oldGain = this.bgmGain;
+    this.fadeOutNode(old, oldGain, Math.max(0, fadeMs) / 1000);
+    this.bgm = null;
+    this.bgmGain = null;
+    const buf = await this.decodeFrom(candidates);
+    if (!buf || token !== this._loopToken) return false;
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    try {
+      const src = ctx.createBufferSource();
+      const g = ctx.createGain();
+      src.buffer = buf;
+      src.loop = true;
+      const loopStart = Number(found.entry && found.entry.loopStart);
+      const loopEnd = Number(found.entry && found.entry.loopEnd);
+      if (Number.isFinite(loopStart)) src.loopStart = loopStart;
+      if (Number.isFinite(loopEnd)) src.loopEnd = Math.min(loopEnd, buf.duration || loopEnd);
+      const t = ctx.currentTime;
+      const fade = Math.max(0.02, fadeMs / 1000);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(1, t + fade);
+      src.connect(g);
+      g.connect(this.musicBus || this.master);
+      src.start(t, Number.isFinite(loopStart) ? loopStart : 0);
+      this.bgm = src;
+      this.bgmGain = g;
+      this._loopKey = track;
+      this._musicTarget = track;
+      this.activeBgm = track;
+      this.bgmKey = track;
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   themeStemKeys() {
@@ -619,6 +725,9 @@ export class AudioManager {
       bgmKey: this.bgmKey,
       activeStems: [...this.stems.keys()],
       themeRoom: this._themeRoom,
+      musicTrack: this._musicTarget || this.activeBgm,
+      loopKey: this._loopKey,
+      santaVisit: !!this._santaVisit,
       limiter: this.limiter ? "DynamicsCompressorNode" : null
     };
   }

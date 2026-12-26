@@ -41,6 +41,8 @@ import {
   serveCoffee,
   toggleWinterDecor,
   triggerSantaEvent,
+  SPORT_SFX,
+  SPECIALTY_SFX,
   wrapBouquet
 } from "./features.js";
 import {
@@ -464,7 +466,8 @@ function goToRoom(roomId, animate = true) {
   const target = framedCamera(def.id, rect);
   if (animate) animateCamera(target);
   else { state.camera = target; applyCamera(); }
-  audio.setRoomBgm(def.id, 400).catch(() => null);
+  audio.setSantaVisit(def.id === "winter_room" && Boolean(state.house.winter && state.house.winter.santaActive));
+  audio.setRoomBgm(def.id, 800).catch(() => null);
   updateHud();
   renderStationDock();
   highlightMap();
@@ -535,6 +538,7 @@ function onStationTap(roomId, station) {
   if (station === "easel") { openEasel(); return; }
   if (station === "keurig") {
     brewCoffee(state.coffee);
+    audio.play(SPECIALTY_SFX.keurigBrew);
     showCelebration("☕✨");
     renderStationDock();
     return;
@@ -667,8 +671,9 @@ function runStorkSequence() {
   persist();
   refreshRoom("living_room");
   refreshRoom("bedroom");
-  audio.play("sparkle.cue");
+  audio.play(res.delivered ? SPECIALTY_SFX.storkSparkle : "sparkle.cue");
   if (res.delivered) {
+    audio.play(SPECIALTY_SFX.babyGiggle);
     showCelebration("🕊️✨👶🛏️", 2800);
     goToRoom("bedroom", true);
   }
@@ -710,7 +715,7 @@ function handleBabyCare(action) {
   refreshRoom("bedroom");
   updateHud();
   if (res.ok) {
-    audio.play("sparkle.cue");
+    audio.play(action === "bottle" ? SPECIALTY_SFX.babyBottle : SPECIALTY_SFX.babyGiggle);
     showCelebration("👶💖✨");
   } else {
     showCelebration("👶 " + (BABY_NEED_ICONS[res.need] || "😊"));
@@ -733,7 +738,7 @@ function renderCoffeeDock(dock) {
   const cupStatus = c.stage === "idle" ? "☕⚡" : c.stage === "brewed" || c.stage === "topping" ? "☕✅" : "☕";
   pill.appendChild(btn(cupStatus, "coffee-brew", () => {
     brewCoffee(c);
-    audio.play("bake.ding");
+    audio.play(SPECIALTY_SFX.keurigBrew);
     showCelebration("☕✨");
     renderStationDock();
   }, c.stage !== "idle" ? "active" : ""));
@@ -755,7 +760,7 @@ function renderCoffeeDock(dock) {
   pill.appendChild(btn("🍦", "coffee-whipped", () => {
     if (c.stage === "idle") brewCoffee(c);
     addCoffeeTopping(c, "whipped");
-    audio.play("kitchen.mix");
+    audio.play(SPECIALTY_SFX.whippedCream);
     renderStationDock();
   }, c.toppings.includes("whipped") ? "active" : ""));
 
@@ -768,7 +773,7 @@ function renderCoffeeDock(dock) {
     if (c.stage === "idle") brewCoffee(c);
     const res = serveCoffee(state.house, c);
     if (res.ok) {
-      audio.play("sparkle.cue");
+      audio.play(SPECIALTY_SFX.cashRegister);
       showCelebration("🪙 +" + res.reward + (res.kenHeart ? " 💖" : " ✨"));
       state.coffee = createCoffeeState(c.orderIndex + 1);
       persist();
@@ -799,7 +804,7 @@ function renderFlowerDock(dock) {
   pill.appendChild(btn("🎀", "flower-wrap", () => {
     if (!f.stems.length) pickFlowerStem(f, "pink");
     wrapBouquet(f);
-    audio.play("sfx_edit_place");
+    audio.play(SPECIALTY_SFX.flowerWrap);
     showCelebration("💐🎀");
     renderStationDock();
   }, f.stage === "wrapped" ? "active" : ""));
@@ -809,7 +814,7 @@ function renderFlowerDock(dock) {
     if (f.stage !== "wrapped") wrapBouquet(f);
     const res = deliverBouquet(state.house, f, false);
     if (res.ok) {
-      audio.play("sparkle.cue");
+      audio.play(SPECIALTY_SFX.cashRegister);
       showCelebration("💐 🪙 +" + res.reward);
       state.flower = createFlowerState(f.orderIndex + 1);
       persist();
@@ -823,7 +828,7 @@ function renderFlowerDock(dock) {
     if (f.stage !== "wrapped") wrapBouquet(f);
     const res = deliverBouquet(state.house, f, true);
     if (res.ok) {
-      audio.play("sparkle.cue");
+      audio.play(SPECIALTY_SFX.cashRegister);
       showCelebration("💐💖 🪙 +" + res.reward);
       state.flower = createFlowerState(f.orderIndex + 1);
       persist();
@@ -851,7 +856,7 @@ function renderDoctorDock(dock) {
     const done = d.doneTools.includes(t.id);
     pill.appendChild(btn(t.icon, "doctor-tool-" + t.id, () => {
       applyDoctorTool(d, t.id);
-      audio.play("ui.tap");
+      audio.play(t.id === "stethoscope" ? SPECIALTY_SFX.stethoscope : "ui.tap");
       renderStationDock();
     }, done ? "active" : ""));
   }
@@ -862,7 +867,8 @@ function renderDoctorDock(dock) {
     }
     const res = completeDoctorCheckup(state.house, d);
     if (res.ok) {
-      audio.play("sparkle.cue");
+      audio.play(SPECIALTY_SFX.cashRegister);
+      if (res.isBaby) audio.play(SPECIALTY_SFX.babyGiggle);
       showCelebration((res.isBaby ? "👶❤️ " : "⭐ ") + "🪙 +" + res.reward);
       const nextPat = DOCTOR_PATIENTS[Math.floor(Math.random() * DOCTOR_PATIENTS.length)];
       state.doctor = createDoctorState(nextPat);
@@ -914,7 +920,8 @@ function renderWinterDock(dock) {
     const res = triggerSantaEvent(state.house);
     persist();
     refreshRoom("winter_room");
-    audio.play("sparkle.cue");
+    audio.play(SPECIALTY_SFX.santaSleighBells);
+    audio.setSantaVisit(true);
     showCelebration("🎅✨ " + res.giftIcon, 2600);
     renderStationDock();
   }, santaCls));
@@ -966,9 +973,11 @@ function playSportsShot() {
     ? "translateX(-50%) translateY(-145px) scale(0.9)"
     : "translateX(-20%) translateY(-90px)";
   setTimeout(() => { ball.style.transform = "translateX(-50%) translateY(0)"; }, 420);
+  audio.play(SPORT_SFX[state.sports.sport] || "sfx_sports_swish");
   if (res.scored) {
     target.style.transform = "translateX(-50%) scale(1)";
-    audio.play("sparkle.cue");
+    audio.play(SPECIALTY_SFX.sportsCheer);
+    audio.play(SPECIALTY_SFX.cashRegister);
     showCelebration("🎉 🪙 +1");
     persist();
     updateHud();
