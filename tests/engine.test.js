@@ -479,3 +479,143 @@ test("2.5D: tapping an object further back walks the doll to that object's deepe
   assert.equal(beside.y, target.y);
   assert.ok(beside.x < target.x);
 });
+
+import {
+  CAST,
+  CAST_IDS,
+  canDollRomance,
+  ageGroupOf,
+  canTriggerRomance,
+  bringDollToRoom,
+  stowDoll,
+  reconcileCast,
+  drawerCast,
+  dollStatus,
+  resetRoom as resetRoomEngine
+} from "../src/engine.js";
+
+test("doll drawer: stow and unstow persists across save/load", () => {
+  const data = JSON.parse(fs.readFileSync(new URL("../src/data/rooms.json", import.meta.url), "utf8"));
+  const house = createHouse(data);
+  assert.equal(stowDoll(house, "sunny").ok, true);
+  assert.equal(dollStatus(house, "sunny").state, "drawer");
+  assert.ok(!Object.values(house.rooms).some((r) => r.items.some((it) => it.id === "sunny")));
+  const store = new Map();
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  saveHouse(house, storage);
+  const loaded = loadHouse(data, storage);
+  assert.deepEqual(loaded.drawer, ["sunny"]);
+  assert.equal(dollStatus(loaded, "sunny").state, "drawer");
+  const back = bringDollToRoom(loaded, data, "sunny", "living_room");
+  assert.equal(back.ok, true);
+  assert.equal(dollStatus(loaded, "sunny").roomId, "living_room");
+  assert.deepEqual(loaded.drawer, []);
+  assert.equal(loaded.activeDollId, "sunny");
+});
+
+test("doll drawer: summon a doll from another room into the active room", () => {
+  const data = JSON.parse(fs.readFileSync(new URL("../src/data/rooms.json", import.meta.url), "utf8"));
+  const house = createHouse(data);
+  const res = bringDollToRoom(house, data, "maya", "living_room", 700, 560);
+  assert.equal(res.ok, true);
+  assert.equal(res.from, "bedroom");
+  const copies = Object.values(house.rooms).flatMap((r) => r.items).filter((it) => it.id === "maya");
+  assert.equal(copies.length, 1);
+  assert.equal(dollStatus(house, "maya").roomId, "living_room");
+  assert.equal(copies[0].x, 700);
+  assert.equal(house.activeDollId, "maya");
+});
+
+test("doll drawer: baby hidden until born, reset room never duplicates or loses dolls, corrupt drawer safe", () => {
+  const data = JSON.parse(fs.readFileSync(new URL("../src/data/rooms.json", import.meta.url), "utf8"));
+  const house = createHouse(data);
+  assert.ok(!drawerCast(house).includes("baby"));
+  assert.equal(bringDollToRoom(house, data, "baby", "living_room").ok, false);
+  house.story.baby.present = true;
+  house.rooms.bedroom.items.push({ uid: "bedroom:baby:stork", id: "baby", kind: "character", x: 1120, y: 525, decor: false });
+  assert.ok(drawerCast(house).includes("baby"));
+
+  bringDollToRoom(house, data, "aria", "coffee_shop");
+  stowDoll(house, "peaches");
+  resetRoomEngine(house, data, "living_room");
+  reconcileCast(house, data);
+  const all = Object.entries(house.rooms).flatMap(([rid, r]) => r.items.map((it) => ({ rid, id: it.id })));
+  assert.equal(all.filter((x) => x.id === "aria").length, 1);
+  assert.equal(all.find((x) => x.id === "aria").rid, "coffee_shop");
+  assert.equal(all.filter((x) => x.id === "peaches").length, 0);
+  assert.ok(house.drawer.includes("peaches"));
+
+  const store = new Map();
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  const bad = JSON.parse(JSON.stringify(house));
+  bad.drawer = ["nope", 5, "peaches", "peaches"];
+  saveHouse(bad, storage);
+  const loaded = loadHouse(data, storage);
+  assert.deepEqual(loaded.drawer, ["peaches"]);
+});
+
+test("age groups: adults, children, baby, pets; children render shorter than adults", () => {
+  assert.equal(ageGroupOf("aria"), "adult");
+  assert.equal(ageGroupOf("partner_ken"), "adult");
+  for (const id of ["maya", "leo", "sofia"]) assert.equal(ageGroupOf(id), "child");
+  assert.equal(ageGroupOf("baby"), "baby");
+  assert.equal(ageGroupOf("sunny"), "pet");
+  assert.equal(ageGroupOf("peaches"), "pet");
+  assert.ok(CAST.maya.scale < CAST.aria.scale);
+  assert.ok(CAST.leo.scale < CAST.partner_ken.scale);
+});
+
+test("romance rule: only adult dolls can trigger hearts, baby bump, and stork delivery", () => {
+  const data = JSON.parse(fs.readFileSync(new URL("../src/data/rooms.json", import.meta.url), "utf8"));
+  for (const id of ["aria", "partner_ken"]) assert.equal(canTriggerRomance(id), true);
+  for (const id of ["maya", "leo", "sofia", "baby", "sunny", "peaches"]) assert.equal(canTriggerRomance(id), false);
+
+  const adult = createHouse(data);
+  adult.activeDollId = "aria";
+  const ok = addKenHeart(adult, "dance");
+  assert.equal(ok.hearts, 1);
+  assert.ok(!ok.blocked);
+
+  for (const id of ["maya", "leo", "sofia", "baby", "sunny", "peaches"]) {
+    const h = createHouse(data);
+    h.activeDollId = id;
+    for (let i = 0; i < 6; i++) {
+      const r = addKenHeart(h, "dance");
+      assert.equal(r.blocked, true, id + " blocked");
+    }
+    assert.equal(h.story.hearts, 0, id + " no hearts");
+    assert.equal(h.story.stage, "friendship", id + " no belly");
+    h.story.hearts = 5;
+    h.story.stage = "stork";
+    const s = advanceStorkDelivery(h);
+    assert.equal(s.blocked, true);
+    assert.equal(h.story.baby.present, false, id + " no stork delivery");
+  }
+
+  const ken = createHouse(data);
+  ken.activeDollId = "partner_ken";
+  for (let i = 0; i < 5; i++) addKenHeart(ken, "dance");
+  assert.equal(ken.story.stage, "belly");
+  advanceStorkDelivery(ken);
+  const done = advanceStorkDelivery(ken);
+  assert.equal(done.delivered, true);
+  assert.equal(ken.story.baby.present, true);
+});
+
+test("romance rule: coffee date and flower gift hearts are adults-only; canDollRomance matches ageGroup", () => {
+  const data = JSON.parse(fs.readFileSync(new URL("../src/data/rooms.json", import.meta.url), "utf8"));
+  for (const id of CAST_IDS) assert.equal(canDollRomance(CAST[id]), ageGroupOf(id) === "adult");
+  assert.equal(canDollRomance(null), false);
+  for (const id of ["maya", "leo", "sofia", "baby", "sunny", "peaches", "aria"]) {
+    const h = createHouse(data);
+    const c = createCoffeeState();
+    c.stage = "brewed";
+    c.isKenDate = true;
+    serveCoffee(h, c, id);
+    const f = createFlowerState();
+    f.stage = "wrapped";
+    deliverBouquet(h, f, true, id);
+    if (id === "aria") assert.ok(h.story.hearts >= 1, "adult earns hearts");
+    else assert.equal(h.story.hearts, 0, id + " earns no romance hearts");
+  }
+});

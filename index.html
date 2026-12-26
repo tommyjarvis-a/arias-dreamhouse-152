@@ -48,6 +48,20 @@
       <!-- Active room interactive station dock (pre-reader icon-first) -->
       <p id="welcome-credit" class="welcome-credit" data-testid="welcome-credit">Created by Steven Moran &amp; Aria Moran</p>
       <div id="station-dock" class="station-dock" data-testid="station-dock" aria-label="Room activities"></div>
+
+      <!-- Doll Drawer (pull-out cast tray) -->
+      <button type="button" id="doll-drawer-tab" class="doll-drawer-tab" data-testid="doll-drawer-tab" aria-label="Doll Drawer" aria-expanded="false" aria-controls="doll-drawer">
+        <span class="doll-drawer-tab-ico" aria-hidden="true">🧸</span>
+        <span class="doll-drawer-tab-arrow" aria-hidden="true">▲</span>
+      </button>
+      <section id="doll-drawer" class="doll-drawer" data-testid="doll-drawer" hidden aria-label="Doll Drawer">
+        <div class="doll-drawer-head">
+          <button type="button" id="doll-drawer-handle" class="doll-drawer-handle" data-testid="doll-drawer-handle" aria-label="Close Doll Drawer"><span></span></button>
+          <div id="doll-drawer-tabs" class="doll-drawer-tabs" role="tablist" aria-label="Doll groups"></div>
+          <button type="button" id="doll-drawer-close" class="kid-btn doll-drawer-close" data-testid="doll-drawer-close" aria-label="Close Doll Drawer">✖️</button>
+        </div>
+        <div id="doll-drawer-cards" class="doll-drawer-cards" data-testid="doll-drawer-cards"></div>
+      </section>
     </main>
 
     <!-- 4-tab Edit Mode Tray -->

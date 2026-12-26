@@ -45,6 +45,7 @@ export function defaultV1Fields() {
     winter: { decorations: ["christmas_tree"], santaActive: false },
     settings: { audio: true, music: true, volume: 0.8, sandboxUnlockAll: false, santaDecemberHighlight: true },
     activeDollId: "aria",
+    drawer: [],
     dollNames: { aria: "Aria", maya: "Maya", leo: "Leo", sofia: "Sofia", partner_ken: "Ken", baby: "Baby", sunny: "Sunny", peaches: "Peaches" }
   };
 }
@@ -109,7 +110,8 @@ export function sanitizeHouse(raw, data) {
             decor: Boolean(it.decor)
           });
         }
-        if (items.length) dst.items = items;
+        // Keep an explicitly saved empty room empty (e.g. every doll stowed in the drawer).
+        dst.items = items;
       }
     }
   }
@@ -121,7 +123,11 @@ export function loadHouse(data, storage) {
   try {
     const text = storage.getItem(SAVE_KEY);
     if (!text) return createHouse(data);
-    return sanitizeHouse(JSON.parse(text), data);
+    const raw = JSON.parse(text);
+    const house = sanitizeHouse(raw, data);
+    if (raw && Array.isArray(raw.drawer)) house.drawer = [...new Set(raw.drawer.filter((x) => typeof x === "string"))];
+    if (raw && typeof raw.activeDollId === "string") house.activeDollId = raw.activeDollId;
+    return reconcileCast(house, data);
   } catch {
     return createHouse(data);
   }
@@ -256,4 +262,202 @@ export function cameraForRoom(data, roomId, viewW, viewH, margin = 12) {
   const x = (viewW - r.w * scale) / 2 - r.x * scale;
   const y = (viewH - r.h * scale) / 2 - r.y * scale;
   return { x, y, scale };
+}
+
+// ---------------------------------------------------------------- Cast age groups + Doll Drawer
+// ageGroup: "adult" | "child" | "baby" | "pet". Aria & Ken are the grown-up couple of the
+// Ken romance + stork storyline; Maya, Leo and Sofia are the kid dolls (playground "kid dolls").
+export const CAST = Object.freeze({
+  aria: { ageGroup: "adult", scale: 1, home: "living_room" },
+  partner_ken: { ageGroup: "adult", scale: 1, home: "living_room" },
+  maya: { ageGroup: "child", scale: 0.72, home: "bedroom" },
+  leo: { ageGroup: "child", scale: 0.72, home: "coffee_shop" },
+  sofia: { ageGroup: "child", scale: 0.72, home: "flower_shop" },
+  baby: { ageGroup: "baby", scale: 0.42, home: "bedroom" },
+  sunny: { ageGroup: "pet", scale: 0.45, home: "living_room" },
+  peaches: { ageGroup: "pet", scale: 0.45, home: "living_room" }
+});
+export const CAST_IDS = Object.freeze(Object.keys(CAST));
+export const AGE_GROUPS = Object.freeze(["adult", "child", "baby", "pet"]);
+
+export function ageGroupOf(dollId) {
+  return CAST[dollId] ? CAST[dollId].ageGroup : null;
+}
+export function castScale(dollId) {
+  return CAST[dollId] ? CAST[dollId].scale : 1;
+}
+export function isAdultDoll(dollId) {
+  return ageGroupOf(dollId) === "adult";
+}
+/** Hard rule: only adult dolls may trigger romance hearts, the baby bump, or stork delivery. */
+/** Design audit 4.1 name for the adults-only guardrail. */
+export function canDollRomance(charDef) {
+  if (typeof charDef === "string") return isAdultDoll(charDef);
+  return Boolean(charDef && charDef.ageGroup === "adult");
+}
+
+export function canTriggerRomance(dollId) {
+  return isAdultDoll(dollId);
+}
+
+export function babyIsBorn(house) {
+  return Boolean(house && house.story && house.story.baby && house.story.baby.present);
+}
+
+function drawerList(house) {
+  if (!Array.isArray(house.drawer)) house.drawer = [];
+  house.drawer = [...new Set(house.drawer.filter((id) => CAST_IDS.includes(id)))];
+  return house.drawer;
+}
+
+export function findDollLocation(house, dollId) {
+  if (!house || !house.rooms) return null;
+  for (const [roomId, room] of Object.entries(house.rooms)) {
+    const item = (room.items || []).find((it) => it.id === dollId);
+    if (item) return { roomId, item };
+  }
+  return null;
+}
+
+export function isStowed(house, dollId) {
+  return drawerList(house).includes(dollId) && !findDollLocation(house, dollId);
+}
+
+/** Dolls/pets the drawer may show. Baby stays hidden until the stork delivered it. */
+export function drawerCast(house) {
+  return CAST_IDS.filter((id) => id !== "baby" || babyIsBorn(house));
+}
+
+export function dollStatus(house, dollId) {
+  if (dollId === "baby" && !babyIsBorn(house)) return { state: "locked", roomId: null };
+  const loc = findDollLocation(house, dollId);
+  if (loc) return { state: "room", roomId: loc.roomId };
+  if (drawerList(house).includes(dollId)) return { state: "drawer", roomId: null };
+  return { state: "missing", roomId: null };
+}
+
+function removeDollEverywhere(house, dollId) {
+  let kept = null;
+  for (const room of Object.values(house.rooms || {})) {
+    const idx = room.items.findIndex((it) => it.id === dollId);
+    if (idx !== -1) {
+      const [it] = room.items.splice(idx, 1);
+      if (!kept) kept = it;
+    }
+    // drop accidental duplicates
+    room.items = room.items.filter((it) => it.id !== dollId);
+  }
+  return kept;
+}
+
+function floorSpot(data, roomId, x, y) {
+  const def = roomById(data, roomId);
+  const bandMin = def.surfaces.floor.y + 24;
+  return {
+    x: Math.round(clamp(Number.isFinite(x) ? x : def.rect.w / 2, 44, def.rect.w - 44)),
+    y: Math.round(clamp(Number.isFinite(y) ? y : def.rect.h - 70, bandMin, def.rect.h - 14))
+  };
+}
+
+/** Bring a doll/pet (from the drawer or another room) into roomId at a floor spot. */
+export function bringDollToRoom(house, data, dollId, roomId, x, y) {
+  if (!CAST_IDS.includes(dollId)) return { ok: false, reason: "not-cast" };
+  if (!roomById(data, roomId) || !house.rooms[roomId]) return { ok: false, reason: "no-room" };
+  if (dollId === "baby" && !babyIsBorn(house)) return { ok: false, reason: "baby-not-born" };
+  const list = drawerList(house);
+  const existing = findDollLocation(house, dollId);
+  const item = removeDollEverywhere(house, dollId) || {
+    uid: "drawer:" + dollId,
+    id: dollId,
+    kind: ageGroupOf(dollId) === "pet" ? "pet" : "character",
+    x: 0, y: 0, decor: false
+  };
+  let spot;
+  if (Number.isFinite(x) && Number.isFinite(y)) {
+    spot = floorSpot(data, roomId, x, y);
+  } else {
+    // Tap-summon with no drop point: pick a clean floor spot that isn't stacked on another doll.
+    const others = house.rooms[roomId].items.filter((it) => CAST_IDS.includes(it.id));
+    const base = floorSpot(data, roomId, undefined, undefined);
+    const cands = [];
+    for (const dy of [0, -40, 40, -80]) for (const dx of [0, 130, -130, 250, -250, 370, -370]) cands.push(floorSpot(data, roomId, base.x + dx, base.y + dy));
+    const clear = (c) => others.every((o) => Math.abs(o.x - c.x) >= 110 || Math.abs(o.y - c.y) >= 50);
+    spot = cands.find(clear) || cands.reduce((best, c) => {
+      const d = (q) => Math.min(...others.map((o) => Math.hypot(o.x - q.x, (o.y - q.y) * 2)), 1e9);
+      return d(c) > d(best) ? c : best;
+    }, cands[0]);
+  }
+  item.x = spot.x;
+  item.y = spot.y;
+  house.rooms[roomId].items.push(item);
+  house.drawer = list.filter((id) => id !== dollId);
+  house.activeDollId = dollId;
+  return { ok: true, from: existing ? existing.roomId : "drawer", roomId, x: spot.x, y: spot.y };
+}
+
+/** Put a doll/pet away into the Doll Drawer. */
+export function stowDoll(house, dollId) {
+  if (!CAST_IDS.includes(dollId)) return { ok: false, reason: "not-cast" };
+  if (dollId === "baby" && !babyIsBorn(house)) return { ok: false, reason: "baby-not-born" };
+  const list = drawerList(house);
+  const loc = findDollLocation(house, dollId);
+  removeDollEverywhere(house, dollId);
+  if (!list.includes(dollId)) list.push(dollId);
+  if (house.activeDollId === dollId) {
+    const room = loc ? house.rooms[loc.roomId] : null;
+    const next = room && room.items.find((it) => CAST_IDS.includes(it.id) && isAdultDoll(it.id))
+      || room && room.items.find((it) => CAST_IDS.includes(it.id))
+      || null;
+    house.activeDollId = next ? next.id : (dollId === "aria" ? "partner_ken" : "aria");
+    if (list.includes(house.activeDollId)) house.activeDollId = "aria" === dollId ? "partner_ken" : "aria";
+  }
+  return { ok: true, from: loc ? loc.roomId : null };
+}
+
+/**
+ * Keep every cast member in exactly one place: one room or the drawer.
+ * Repairs duplicates (e.g. after Reset Room restored a doll that lives elsewhere or is stowed),
+ * un-stows a baby that is not born, and re-homes missing dolls.
+ */
+export function reconcileCast(house, data) {
+  if (!house || !house.rooms) return house;
+  const list = drawerList(house);
+  const born = babyIsBorn(house);
+  if (!born) {
+    house.drawer = list.filter((id) => id !== "baby");
+    for (const room of Object.values(house.rooms)) room.items = room.items.filter((it) => it.id !== "baby");
+  }
+  for (const id of CAST_IDS) {
+    if (id === "baby" && !born) continue;
+    const spots = [];
+    for (const [roomId, room] of Object.entries(house.rooms)) {
+      for (const it of room.items) if (it.id === id) spots.push({ roomId, it });
+    }
+    const stowed = house.drawer.includes(id);
+    if (stowed) {
+      // stowed wins: drop any copies a reset put back into rooms
+      for (const s of spots) house.rooms[s.roomId].items = house.rooms[s.roomId].items.filter((it) => it !== s.it);
+      continue;
+    }
+    if (spots.length > 1) {
+      // keep the copy outside its default home if there is one (it was moved), else the first
+      const home = CAST[id].home;
+      const keep = spots.find((s) => s.roomId !== home) || spots[0];
+      for (const s of spots) if (s !== keep) house.rooms[s.roomId].items = house.rooms[s.roomId].items.filter((it) => it !== s.it);
+    } else if (spots.length === 0) {
+      const home = CAST[id].home;
+      const def = roomById(data, home);
+      if (def && house.rooms[home]) {
+        const src = (def.items || []).find((it) => it.id === id) || { x: def.rect.w / 2, y: def.rect.h - 70 };
+        house.rooms[home].items.push({ uid: home + ":" + id + ":rehome", id, kind: ageGroupOf(id) === "pet" ? "pet" : "character", x: src.x, y: src.y, decor: false });
+      }
+    }
+  }
+  if (CAST_IDS.includes(house.activeDollId) && isStowed(house, house.activeDollId)) {
+    const here = house.rooms[house.currentRoom];
+    const alt = here && here.items.find((it) => CAST_IDS.includes(it.id));
+    house.activeDollId = alt ? alt.id : "aria";
+    if (isStowed(house, house.activeDollId)) house.activeDollId = CAST_IDS.find((id) => !isStowed(house, id) && (id !== "baby" || born)) || "aria";
+  }
+  return house;
 }

@@ -1,3 +1,5 @@
+import { canTriggerRomance } from "./engine.js";
+
 // Pure v1 Base Scope feature state machines (zero DOM access, fully unit-testable).
 // Covers all 9 locked v1 features per /workspace/arias-dreamhouse-152-design/contracts/.
 
@@ -152,7 +154,7 @@ export function isCoffeeExactMatch(coffee) {
   return want.length === got.length && want.every((t, i) => t === got[i]);
 }
 
-export function serveCoffee(house, coffee) {
+export function serveCoffee(house, coffee, actorId = undefined) {
   if (coffee.stage === "idle" || coffee.stage === "cup_placed") {
     return { ok: false, reason: "not-brewed" };
   }
@@ -160,7 +162,7 @@ export function serveCoffee(house, coffee) {
   const reward = 2 + (exact ? 1 : 0);
   const cashRes = awardCash(house, reward);
   let kenHeart = null;
-  if (coffee.isKenDate) kenHeart = addKenHeart(house, "coffee_date");
+  if (coffee.isKenDate) kenHeart = addKenHeart(house, "coffee_date", actorId);
   coffee.stage = "served";
   return { ok: true, exact, reward, ...cashRes, kenHeart };
 }
@@ -197,13 +199,13 @@ export function isBouquetExactMatch(flower) {
   return want.length === got.length && want.every((c, i) => c === got[i]);
 }
 
-export function deliverBouquet(house, flower, toKen = false) {
+export function deliverBouquet(house, flower, toKen = false, actorId = undefined) {
   if (flower.stage !== "wrapped") return { ok: false, reason: "not-wrapped" };
   const exact = isBouquetExactMatch(flower);
   const reward = 2 + (exact ? 1 : 0);
   const cashRes = awardCash(house, reward);
   let kenHeart = null;
-  if (toKen) kenHeart = addKenHeart(house, "give_flowers");
+  if (toKen) kenHeart = addKenHeart(house, "give_flowers", actorId);
   flower.stage = "delivered";
   return { ok: true, exact, reward, ...cashRes, kenHeart };
 }
@@ -310,9 +312,19 @@ export function playOnEquipment(equipmentId, characterId = "aria") {
 }
 
 // ---------------------------------------------------------------- Feature 9: Ken Romance + Stork + Baby Care
-export function addKenHeart(house, momentId = "hang_out") {
+// actorId: the doll performing the romance moment. Defaults to the active doll.
+// Hard rule: only adults (Aria, Ken) can trigger romance hearts / the baby bump.
+function romanceActor(house, actorId) {
+  return actorId === undefined ? (house.activeDollId || "aria") : actorId;
+}
+
+export function addKenHeart(house, momentId = "hang_out", actorId = undefined) {
   ensureV1(house);
   const st = house.story;
+  const actor = romanceActor(house, actorId);
+  if (!canTriggerRomance(actor)) {
+    return { momentId, prevHearts: st.hearts, hearts: st.hearts, stage: st.stage, triggeredBelly: false, blocked: true, reason: "adults-only", actorId: actor };
+  }
   const prevHearts = st.hearts;
   if (st.hearts < 5) st.hearts += 1;
   let triggeredBelly = false;
@@ -329,9 +341,13 @@ export function addKenHeart(house, momentId = "hang_out") {
   };
 }
 
-export function advanceStorkDelivery(house) {
+export function advanceStorkDelivery(house, actorId = undefined) {
   ensureV1(house);
   const st = house.story;
+  const actor = romanceActor(house, actorId);
+  if (!canTriggerRomance(actor)) {
+    return { stage: st.stage, delivered: false, blocked: true, reason: "adults-only", actorId: actor };
+  }
   if (st.stage === "belly") {
     st.stage = "stork";
     return { stage: "stork", delivered: false };

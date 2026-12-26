@@ -682,56 +682,72 @@
         "name": "Aria",
         "kind": "character",
         "w": 120,
-        "h": 215
+        "h": 215,
+        "ageGroup": "adult",
+        "canRomance": true
       },
       {
         "id": "partner_ken",
         "name": "Ken",
         "kind": "character",
         "w": 120,
-        "h": 220
+        "h": 220,
+        "ageGroup": "adult",
+        "canRomance": true
       },
       {
         "id": "maya",
         "name": "Maya",
         "kind": "character",
         "w": 120,
-        "h": 215
+        "h": 215,
+        "ageGroup": "child",
+        "canRomance": false
       },
       {
         "id": "leo",
         "name": "Leo",
         "kind": "character",
         "w": 120,
-        "h": 215
+        "h": 215,
+        "ageGroup": "child",
+        "canRomance": false
       },
       {
         "id": "sofia",
         "name": "Sofia",
         "kind": "character",
         "w": 120,
-        "h": 215
+        "h": 215,
+        "ageGroup": "child",
+        "canRomance": false
       },
       {
         "id": "baby",
         "name": "Baby",
         "kind": "character",
         "w": 84,
-        "h": 105
+        "h": 105,
+        "ageGroup": "baby",
+        "canRomance": false
       },
       {
         "id": "sunny",
         "name": "Sunny",
         "kind": "pet",
         "w": 96,
-        "h": 96
+        "h": 96,
+        "ageGroup": "pet",
+        "canRomance": false
       },
       {
         "id": "peaches",
         "name": "Peaches",
         "kind": "pet",
         "w": 88,
-        "h": 92
+        "h": 92,
+        "ageGroup": "pet",
+        "canRomance": false
       }
     ],
     "props": [

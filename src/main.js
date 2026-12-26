@@ -7,6 +7,17 @@ import {
   removeItem,
   resetRoom,
   restoreRoomSnapshot,
+  CAST,
+  CAST_IDS,
+  ageGroupOf,
+  castScale,
+  canTriggerRomance,
+  bringDollToRoom,
+  stowDoll,
+  reconcileCast,
+  drawerCast,
+  dollStatus,
+  findDollLocation,
   roomAtWorldPoint,
   roomById,
   snapshotRoom,
@@ -83,6 +94,8 @@ const VERSION_FALLBACK = "1.0.2";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 // Screen px a background press may travel and still count as a tap-to-walk instead of a floor pan.
 const PAN_TAP_THRESHOLD = 8;
+// Screen px a finger may wobble on a doll/pet and still count as a tap (select) instead of a drag.
+const DOLL_TAP_THRESHOLD = 10;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
@@ -859,6 +872,12 @@ function activeDollInRoom(roomId) {
     || null;
 }
 
+function selectDoll(dollId) {
+  if (!dollId || !isDollId(dollId)) return;
+  setActiveDoll(dollId);
+  audio.play("sparkle.cue");
+}
+
 function setActiveDoll(dollId) {
   if (!dollId) return;
   state.house.activeDollId = dollId;
@@ -914,7 +933,7 @@ function spriteMarkup(item, pose) {
   const baby = item.id === "baby";
   const frameW = baby ? 384 : 512;
   const frameH = pet ? 512 : (baby ? 512 : 1024);
-  const dispH = pet ? 110 : (baby ? 128 : 220);
+  const dispH = item.id === "stork" ? 110 : 220 * castScale(item.id);
   const dispW = dispH * (frameW / frameH);
   const frame = sheet ? (Math.floor((state.walk.stride || 0) * 8) % 4) : 0;
   const x = -dispW / 2;
@@ -926,6 +945,8 @@ function spriteMarkup(item, pose) {
   }
   return `<image href="${href}" x="${x}" y="${y}" width="${dispW}" height="${dispH}" preserveAspectRatio="xMidYMax meet"/>`;
 }
+
+function active0(id) { return (state.house.activeDollId || "aria") === id; }
 
 function drawItem(parent, room, item) {
   const isActive = state.walk && item.id === state.walk.dollId && room.id === state.walk.roomId && state.walk.phase === "walking";
@@ -951,6 +972,13 @@ function drawItem(parent, room, item) {
   if (!wallMounted) {
     el("ellipse", { cx: 0, cy: 2, rx: isDollId(item.id) ? 44 : 34, ry: 10, fill: "#3B2840", opacity: 0.16, class: "ground-shadow", "pointer-events": "none" }, depthG);
   }
+  if (isDollId(item.id) && (state.house.activeDollId || "aria") === item.id) {
+    // Soft pastel glow ring under the active doll's feet.
+    const glow = el("g", { class: "active-doll-glow", "data-testid": "active-doll-glow", "pointer-events": "none" }, depthG);
+    el("ellipse", { cx: 0, cy: 3, rx: 62, ry: 18, fill: "#FFD6EA", opacity: 0.55 }, glow);
+    el("ellipse", { cx: 0, cy: 3, rx: 54, ry: 15, fill: "none", stroke: "#FF5CA8", "stroke-width": 5, opacity: 0.9, class: "active-doll-ring", "data-testid": "active-doll-ring" }, glow);
+    el("ellipse", { cx: 0, cy: 3, rx: 44, ry: 11, fill: "none", stroke: "#FFD55E", "stroke-width": 3, opacity: 0.9 }, glow);
+  }
   const bob = el("g", { class: "doll-bob doll-figure", "data-pose": pose }, depthG);
   g.setAttribute("data-foot-y", String(Math.round(y)));
   g.setAttribute("data-z", String(depthZIndex(y)));
@@ -967,28 +995,44 @@ function drawItem(parent, room, item) {
   }
 
   if (isDollId(item.id)) {
+    // Invisible, generous touch target (>= 52 screen px) that owns taps on the doll,
+    // including transparent sprite margins, and sits above props/overlays in this group.
+    const sc = (state.camera && state.camera.scale) || 1;
+    const ds = dScale || 1;
+    const minWorld = 56 / (sc * ds);
+    const figH = 220 * castScale(item.id);
+    const hw = Math.max(figH * 0.42, minWorld / 2);
+    const hh = Math.max(figH + 8, minWorld);
+    el("rect", {
+      x: (-hw).toFixed(1), y: (-hh).toFixed(1), width: (hw * 2).toFixed(1), height: hh.toFixed(1),
+      fill: "#FFF", opacity: 0.001, class: "doll-hit", "data-testid": "doll-hit-" + item.id, "pointer-events": "all"
+    }, depthG);
+  }
+
+  if (isDollId(item.id)) {
+    const tagY = -Math.round(228 * castScale(item.id)) - 4;
     const tag = el("g", {
-      class: "doll-name-tag",
+      class: "doll-name-tag" + (active0(item.id) ? " is-active" : ""),
       "data-rename-id": item.id,
       "data-testid": "name-tag-" + item.id,
-      transform: "translate(0, -228)"
+      transform: "translate(0, " + tagY + ")"
     }, g);
     const label = displayName(state.house.dollNames, item.id);
     const active = (state.house.activeDollId || "aria") === item.id;
     const shown = active ? label + " ✏️" : label;
     const width = Math.max(64, Math.min(180, 22 + shown.length * 11));
-    el("rect", { x: -width / 2, y: -16, width, height: 28, rx: 14, fill: active ? "#FFD6EA" : "#FFF8F0", stroke: "#FF5CA8", "stroke-width": active ? 3.5 : 2.5 }, tag);
-    const text = el("text", { x: 0, y: 4, "text-anchor": "middle", "font-size": 16, "font-weight": "800", fill: "#3B2840" }, tag);
+    // Generous invisible hit pad so a small finger easily lands on the name pill.
+    el("rect", { x: -width / 2 - 10, y: -30, width: width + 20, height: 58, rx: 20, fill: "#FFF", opacity: 0.001, class: "name-tag-hit", "pointer-events": "all" }, tag);
+    if (active) el("rect", { x: -width / 2 - 5, y: -21, width: width + 10, height: 38, rx: 19, fill: "none", stroke: "#FFD55E", "stroke-width": 4, opacity: 0.95, "pointer-events": "none" }, tag);
+    el("rect", { x: -width / 2, y: -16, width, height: 28, rx: 14, fill: active ? "#FF8AC4" : "#FFF8F0", stroke: active ? "#D63882" : "#FF5CA8", "stroke-width": active ? 3.5 : 2.5, "pointer-events": "none" }, tag);
+    const text = el("text", { x: 0, y: 4, "text-anchor": "middle", "font-size": 16, "font-weight": "800", fill: active ? "#FFFFFF" : "#3B2840", "pointer-events": "none" }, tag);
     text.textContent = shown;
-    if (active) {
-      el("ellipse", { cx: 0, cy: 4, rx: 46, ry: 12, fill: "none", stroke: "#FF5CA8", "stroke-width": 5, opacity: 0.85, class: "active-doll-ring", "data-testid": "active-doll-ring" }, depthG);
-    }
   }
 
   if (item.id === "baby" && state.house.story && state.house.story.baby && state.house.story.baby.present) {
     const need = state.house.story.baby.need || "none";
     if (need !== "none") {
-      const bub = el("g", { transform: "translate(0, -118)" }, g);
+      const bub = el("g", { transform: "translate(0, -118)", "pointer-events": "none", class: "baby-need-bubble" }, g);
       el("circle", { cx: 0, cy: 0, r: 26, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 3.5 }, bub);
       const t = el("text", { x: 0, y: 9, "text-anchor": "middle", "font-size": 26 }, bub);
       t.textContent = BABY_NEED_ICONS[need] || "💖";
@@ -1347,11 +1391,16 @@ function renderLivingDock(dock) {
   hearts.textContent = "❤️".repeat(st.hearts) + "🤍".repeat(Math.max(0, 5 - st.hearts));
   pill.appendChild(hearts);
 
-  if (st.stage === "friendship") {
+  const romanceOk = canTriggerRomance(state.house.activeDollId || "aria");
+  if (st.stage === "friendship" && romanceOk) {
     pill.appendChild(btn("💃💖", "ken-heart-btn", () => triggerKenHeart("dance")));
     if (isItemUnlocked(state.house, "shop_gift_for_ken")) {
       pill.appendChild(btn("🎁💖", "ken-gift-btn", () => triggerKenHeart("give_gift")));
     }
+  } else if (st.stage === "friendship" && !romanceOk) {
+    // child / baby / pet selected: romance buttons hidden
+  } else if ((st.stage === "belly" || st.stage === "stork") && !romanceOk) {
+    // stork delivery is adults-only
   } else if (st.stage === "belly") {
     pill.appendChild(btn("🕊️👶", "stork-deliver-btn", () => runStorkSequence()));
   } else if (st.stage === "stork") {
@@ -1365,8 +1414,18 @@ function renderLivingDock(dock) {
   dock.appendChild(btn("🌳", "outdoor-door-btn", () => goToRoom("playground", true)));
 }
 
+function activeDollCanRomance() {
+  return canTriggerRomance(state.house.activeDollId || "aria");
+}
+
 function triggerKenHeart(momentId) {
-  const res = addKenHeart(state.house, momentId);
+  if (!activeDollCanRomance()) {
+    // Hard rule: only adult dolls (Aria, Ken) can do romance / start the baby bump.
+    audio.play("ui.tap");
+    showCelebration("💖 " + displayName(state.house.dollNames, "aria") + " & " + displayName(state.house.dollNames, "partner_ken"));
+    return;
+  }
+  const res = addKenHeart(state.house, momentId, state.house.activeDollId || "aria");
   persist();
   refreshRoom(state.house.currentRoom);
   audio.play("sparkle.cue");
@@ -1387,8 +1446,14 @@ function triggerKenHeart(momentId) {
 }
 
 function runStorkSequence() {
-  if (state.house.story.stage === "belly") advanceStorkDelivery(state.house);
-  const res = advanceStorkDelivery(state.house);
+  if (!activeDollCanRomance()) {
+    audio.play("ui.tap");
+    showCelebration("🕊️💖");
+    return;
+  }
+  const actor = state.house.activeDollId || "aria";
+  if (state.house.story.stage === "belly") advanceStorkDelivery(state.house, actor);
+  const res = advanceStorkDelivery(state.house, actor);
   persist();
   refreshRoom("living_room");
   refreshRoom("bedroom");
@@ -1485,14 +1550,14 @@ function renderCoffeeDock(dock) {
     renderStationDock();
   }, c.toppings.includes("whipped") ? "active" : ""));
 
-  pill.appendChild(btn("💖☕", "coffee-ken-date", () => {
+  if (canTriggerRomance(state.house.activeDollId || "aria")) pill.appendChild(btn("💖☕", "coffee-ken-date", () => {
     c.isKenDate = !c.isKenDate;
     renderStationDock();
   }, c.isKenDate ? "active" : ""));
 
   pill.appendChild(btn("🎁🪙", "coffee-serve", () => {
     if (c.stage === "idle") brewCoffee(c);
-    const res = serveCoffee(state.house, c);
+    const res = serveCoffee(state.house, c, state.house.activeDollId || "aria");
     if (res.ok) {
       audio.play(SPECIALTY_SFX.cashRegister);
       showCelebration("🪙 +" + res.reward + (res.kenHeart ? " 💖" : " ✨"));
@@ -1544,10 +1609,10 @@ function renderFlowerDock(dock) {
     }
   }));
 
-  pill.appendChild(btn("💐💖", "flower-ken-gift", () => {
+  if (canTriggerRomance(state.house.activeDollId || "aria")) pill.appendChild(btn("💐💖", "flower-ken-gift", () => {
     if (!f.stems.length) pickFlowerStem(f, "pink");
     if (f.stage !== "wrapped") wrapBouquet(f);
-    const res = deliverBouquet(state.house, f, true);
+    const res = deliverBouquet(state.house, f, true, state.house.activeDollId || "aria");
     if (res.ok) {
       audio.play(SPECIALTY_SFX.cashRegister);
       showCelebration("💐💖 🪙 +" + res.reward);
@@ -1849,6 +1914,7 @@ async function onGalleryFrameTap(frameId) {
 
 // ---------------------------------------------------------------- Edit Mode (4-Tab Tray + Undo/Eraser/Trash)
 function setMode(mode, sound = true) {
+  { const t = $("#doll-drawer-tab"); if (t) { if (mode === "edit") { closeDollDrawerSafe(); t.hidden = true; } else if ($("#doll-drawer") && $("#doll-drawer").hidden) t.hidden = false; } }
   state.house.mode = mode === "edit" ? "edit" : "play";
   document.body.dataset.mode = state.house.mode;
   $("#edit-drawer").hidden = state.house.mode !== "edit";
@@ -1985,6 +2051,7 @@ function onResetTap() {
   const rid = state.house.currentRoom;
   pushUndo(rid);
   resetRoom(state.house, state.data, rid);
+  reconcileCast(state.house, state.data);
   persist();
   refreshRoom(rid);
   audio.play("room.reset");
@@ -2245,20 +2312,43 @@ function commandWalk(dest) {
   if (state.walk.phase !== "walking") onWalkArrived();
 }
 
-function handlePlayTap(e) {
+function handlePlayTap(e, pressed) {
+  return handlePlayTapInner(e, pressed);
+}
+
+function handlePlayTapInner(e, pressed) {
+  if (pressed && pressed.onTag && pressed.dollUid && state.house && state.house.mode === "play") {
+    const node = document.querySelector('.item-group[data-uid="' + pressed.dollUid + '"]');
+    const id = node ? node.dataset.itemId : null;
+    if (id) {
+      if ((state.house.activeDollId || "aria") === id) openRename(id);
+      else selectDoll(id);
+      return;
+    }
+  }
   if (!state.house || state.house.mode !== "play") return;
   if (state.house.currentRoom == null) return;
   const tag = e.target.closest && e.target.closest(".doll-name-tag");
   if (tag) {
     const id = tag.dataset.renameId;
     if ((state.house.activeDollId || "aria") === id) openRename(id);
-    else setActiveDoll(id);
+    else selectDoll(id);
     return;
   }
   if (e.target.closest && e.target.closest(".gallery-frame")) return;
 
   const stationEl = e.target.closest && e.target.closest(".station-hit");
-  const itemG = e.target.closest && e.target.closest(".item-group");
+  let itemG = e.target.closest && e.target.closest(".item-group");
+  // If the finger started on a doll/pet but lifted over something else (doll walked, jitter),
+  // still treat it as a tap on that doll.
+  if (pressed && pressed.dollUid && (!itemG || itemG.dataset.uid !== pressed.dollUid)) {
+    const node = document.querySelector('.item-group[data-uid="' + pressed.dollUid + '"]');
+    if (node) itemG = node;
+  } else if (!itemG && state.lastPressDoll && state.lastPressDoll.uid) {
+    const node = document.querySelector('.item-group[data-uid="' + state.lastPressDoll.uid + '"]');
+    if (node && Math.hypot(e.clientX - state.lastPressDoll.x, e.clientY - state.lastPressDoll.y) < DOLL_TAP_THRESHOLD) itemG = node;
+  }
+  state.lastPressDoll = null;
   const def = currentDef();
   const w = clientToWorld(e.clientX, e.clientY);
   const lx = w.x - def.rect.x;
@@ -2275,6 +2365,11 @@ function handlePlayTap(e) {
     const id = itemG.dataset.itemId;
     const uid = itemG.dataset.uid;
     const item = state.house.rooms[def.id].items.find((it) => it.uid === uid);
+    if (item && isDollId(id) && id !== (state.house.activeDollId || "aria")) {
+      // Tapping another doll/pet selects it (it becomes the doll that walks on floor taps).
+      selectDoll(id);
+      return;
+    }
     if (item && isDollId(id) && id === (state.house.activeDollId || state.walk.dollId)) {
       state.walk.anim = "happy";
       state.walk.phase = "interacting";
@@ -2392,7 +2487,11 @@ function onPointerDown(e) {
   if (state.drag && state.drag.pointerId !== e.pointerId) return; // single-finger rule
   if (state.press && state.press.pointerId !== e.pointerId) return;
   state.press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-  const itemG = e.target.closest && e.target.closest(".item-group");
+  const tagDown = e.target.closest && e.target.closest(".doll-name-tag");
+  const itemG = tagDown ? tagDown.closest(".item-group") : (e.target.closest && e.target.closest(".item-group"));
+  state.press.dollId = itemG && isDollId(itemG.dataset.itemId) ? itemG.dataset.itemId : null;
+  state.press.dollUid = state.press.dollId ? itemG.dataset.uid : null;
+  state.press.onTag = Boolean(tagDown);
   if (itemG) {
     const uid = itemG.dataset.uid;
     if (state.house.mode === "edit" && state.eraserActive) {
@@ -2404,8 +2503,9 @@ function onPointerDown(e) {
       }
       return;
     }
-    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, originX: null, originY: null };
+    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, originX: null, originY: null, dollUid: isDollId(itemG.dataset.itemId) ? itemG.dataset.uid : null, onTag: Boolean(state.press && state.press.onTag) };
     itemG.classList.add("dragging");
+    state.drawerRoomDrag = isDollId(itemG.dataset.itemId) ? { dollId: itemG.dataset.itemId, moved: false } : null;
     audio.play("drag.pickup");
     return;
   }
@@ -2429,9 +2529,11 @@ function onPointerMove(e) {
     d.lastX = e.clientX;
     return;
   }
-  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 12) {
+  const itemThreshold = d.type === "item" && isDollId(d.itemId) && state.house.mode === "play" ? DOLL_TAP_THRESHOLD : 12;
+  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= itemThreshold) {
     if (!d.moved && d.type === "item" && isDollId(d.itemId) && state.walk && state.walk.dollId === d.itemId) cancelWalk();
     d.moved = true;
+    if (state.drawerRoomDrag) state.drawerRoomDrag.moved = true;
   }
   if (d.type === "item" && d.el && d.moved) {
     const w = clientToWorld(e.clientX, e.clientY);
@@ -2479,12 +2581,14 @@ function onPointerUp(e) {
     }
     return;
   }
-  const tapped = press && press.pointerId === e.pointerId && !press.moved && !d.moved;
+  const dollTapSlop = d.type === "item" && isDollId(d.itemId) && state.house.mode === "play"
+    && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DOLL_TAP_THRESHOLD;
+  const tapped = press && press.pointerId === e.pointerId && ((!press.moved && !d.moved) || (dollTapSlop && !d.moved));
 
   if (d.type === "item") {
     if (d.el) d.el.classList.remove("dragging");
     if (tapped && state.house.mode === "play") {
-      handlePlayTap(e);
+      handlePlayTap(e, d);
       return;
     }
     if (d.moved && isDollId(d.itemId)) {
@@ -2539,6 +2643,7 @@ function onPointerUp(e) {
 
 // ---------------------------------------------------------------- UI Bindings
 function bindUi() {
+  bindDollDrawer();
   $("#house-map-btn").addEventListener("click", () => {
     highlightMap();
     $("#map-modal").hidden = false;
@@ -2682,7 +2787,15 @@ function bindUi() {
   stage.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("pointercancel", () => { state.drag = null; state.press = null; });
+  window.addEventListener("pointercancel", (e) => {
+    const d = state.drag;
+    // iOS Safari sometimes cancels a touch that was really a tap; keep doll selection reliable.
+    if (d && d.pointerId === e.pointerId && d.type === "item" && !d.moved && isDollId(d.itemId) && state.house && state.house.mode === "play") {
+      handlePlayTap(e, d);
+    }
+    state.drag = null;
+    state.press = null;
+  });
   window.addEventListener("resize", layout);
 }
 
@@ -2730,3 +2843,238 @@ function exposeDebug() {
 }
 
 boot().catch((err) => { console.error(err); });
+
+// ---------------------------------------------------------------- Doll Drawer (pull-out cast tray)
+const DRAWER_TABS = [
+  { id: "all", icon: "🌈", label: "All" },
+  { id: "adult", icon: "🧑", label: "Adults" },
+  { id: "child", icon: "🧒", label: "Children" },
+  { id: "baby", icon: "👶", label: "Babies" },
+  { id: "pet", icon: "🐾", label: "Pets" }
+];
+
+function dollThumb(id) {
+  return "assets/characters/" + id + "/idle.webp";
+}
+
+function roomLabel(roomId) {
+  const def = roomById(state.data, roomId);
+  return def ? (def.name || def.id) : roomId;
+}
+
+function renderDollDrawer() {
+  const drawer = $("#doll-drawer");
+  if (!drawer || drawer.hidden) return;
+  const tabs = $("#doll-drawer-tabs");
+  tabs.innerHTML = "";
+  const filter = state.drawerTab || "all";
+  for (const t of DRAWER_TABS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "doll-drawer-tabbtn" + (filter === t.id ? " active" : "");
+    b.dataset.testid = "doll-drawer-group-" + t.id;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(filter === t.id));
+    b.setAttribute("aria-label", t.label);
+    b.textContent = t.icon;
+    b.addEventListener("click", () => { state.drawerTab = t.id; audio.play("ui.tap"); renderDollDrawer(); });
+    tabs.appendChild(b);
+  }
+  const cards = $("#doll-drawer-cards");
+  cards.innerHTML = "";
+  const here = state.house.currentRoom;
+  const active = state.house.activeDollId || "aria";
+  for (const id of drawerCast(state.house)) {
+    if (filter !== "all" && ageGroupOf(id) !== filter) continue;
+    const st = dollStatus(state.house, id);
+    const card = document.createElement("div");
+    card.className = "doll-card" + (id === active ? " is-active" : "") + (st.roomId === here ? " is-here" : "");
+    card.dataset.dollId = id;
+    card.dataset.testid = "doll-card-" + id;
+    card.dataset.ageGroup = ageGroupOf(id);
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", displayName(state.house.dollNames, id));
+    const img = document.createElement("img");
+    img.src = dollThumb(id);
+    img.alt = "";
+    img.draggable = false;
+    card.appendChild(img);
+    const nm = document.createElement("div");
+    nm.className = "doll-card-name";
+    nm.dataset.testid = "doll-card-name-" + id;
+    nm.textContent = displayName(state.house.dollNames, id);
+    card.appendChild(nm);
+    const badge = document.createElement("div");
+    badge.className = "doll-card-badge";
+    badge.dataset.testid = "doll-card-badge-" + id;
+    if (st.state === "drawer") { badge.textContent = "🧺 In drawer"; badge.classList.add("drawer"); }
+    else if (st.roomId === here) { badge.textContent = "📍 Here"; badge.classList.add("here"); }
+    else { badge.textContent = roomLabel(st.roomId); }
+    card.appendChild(badge);
+    if (st.state !== "drawer") {
+      const stow = document.createElement("button");
+      stow.type = "button";
+      stow.className = "doll-card-stow";
+      stow.dataset.testid = "doll-card-stow-" + id;
+      stow.setAttribute("aria-label", "Stow " + displayName(state.house.dollNames, id));
+      stow.textContent = "🧺";
+      stow.addEventListener("pointerdown", (e) => e.stopPropagation());
+      stow.addEventListener("click", (e) => { e.stopPropagation(); stowDollFromDrawer(id); });
+      card.appendChild(stow);
+    }
+    if (id === active) {
+      const ren = document.createElement("button");
+      ren.type = "button";
+      ren.className = "doll-card-rename";
+      ren.dataset.testid = "doll-card-rename-" + id;
+      ren.setAttribute("aria-label", "Rename " + displayName(state.house.dollNames, id));
+      ren.textContent = "✏️";
+      ren.addEventListener("pointerdown", (e) => e.stopPropagation());
+      ren.addEventListener("click", (e) => { e.stopPropagation(); openRename(id); });
+      card.appendChild(ren);
+    }
+    bindDollCardPointer(card, id);
+    cards.appendChild(card);
+  }
+}
+
+function refreshAfterCastChange() {
+  persist();
+  for (const rid of Object.keys(state.house.rooms)) refreshRoom(rid);
+  syncWalkToActiveDoll();
+  renderStationDock();
+  renderDollDrawer();
+  layout();
+}
+
+function summonDoll(id, x, y) {
+  const roomId = state.house.currentRoom;
+  const def = roomById(state.data, roomId);
+  const res = bringDollToRoom(state.house, state.data, id, roomId, x, y);
+  if (!res.ok) return res;
+  cancelWalk();
+  refreshAfterCastChange();
+  audio.play("sparkle.cue");
+  const loc = findDollLocation(state.house, id);
+  if (loc && def) burst(def, loc.item.x, loc.item.y - 60, "✨");
+  return res;
+}
+
+function stowDollFromDrawer(id) {
+  const res = stowDoll(state.house, id);
+  if (!res.ok) return;
+  cancelWalk();
+  refreshAfterCastChange();
+  audio.play("drag.drop");
+}
+
+function focusDoll(id) {
+  const loc = findDollLocation(state.house, id);
+  if (!loc || loc.roomId !== state.house.currentRoom) return;
+  setActiveDoll(id);
+  // Pan so the doll is in view on zoomed-in floors.
+  if (state.panBounds && state.camera) {
+    const def = currentDef();
+    const rect = $("#stage").getBoundingClientRect();
+    const worldX = def.rect.x + loc.item.x;
+    state.panWorldX = worldX - (state.panBounds.visW || 0) / 2;
+    state.camera = framedCamera(def.id, rect);
+    applyCamera();
+    updateEdgeArrows();
+  }
+  renderDollDrawer();
+  audio.play("sparkle.cue");
+}
+
+function bindDollCardPointer(card, id) {
+  let start = null;
+  let ghost = null;
+  let dragging = false;
+  card.addEventListener("pointerdown", (e) => {
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    dragging = false;
+    try { card.setPointerCapture(e.pointerId); } catch {}
+  });
+  card.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (!dragging && dist > 10 && e.clientY < start.y - 6) {
+      dragging = true;
+      ghost = document.createElement("img");
+      ghost.src = dollThumb(id);
+      ghost.className = "doll-card-ghost";
+      ghost.alt = "";
+      document.body.appendChild(ghost);
+    }
+    if (ghost) {
+      ghost.style.left = e.clientX + "px";
+      ghost.style.top = e.clientY + "px";
+    }
+  });
+  const finish = (e, cancelled) => {
+    if (!start || e.pointerId !== start.id) return;
+    const wasDrag = dragging;
+    start = null;
+    dragging = false;
+    if (ghost) { ghost.remove(); ghost = null; }
+    if (cancelled) return;
+    if (wasDrag) {
+      const drawer = $("#doll-drawer").getBoundingClientRect();
+      if (e.clientY < drawer.top) {
+        const w = clientToWorld(e.clientX, e.clientY);
+        const def = currentDef();
+        summonDoll(id, w.x - def.rect.x, w.y - def.rect.y);
+      }
+      return;
+    }
+    // Tap
+    const st = dollStatus(state.house, id);
+    if (st.state === "room" && st.roomId === state.house.currentRoom) focusDoll(id);
+    else summonDoll(id);
+  };
+  card.addEventListener("pointerup", (e) => finish(e, false));
+  card.addEventListener("pointercancel", (e) => finish(e, true));
+}
+
+function closeDollDrawerSafe() { const dr = $("#doll-drawer"); if (dr) dr.hidden = true; }
+
+function openDollDrawer() {
+  const drawer = $("#doll-drawer");
+  drawer.hidden = false;
+  $("#doll-drawer-tab").setAttribute("aria-expanded", "true");
+  $("#doll-drawer-tab").hidden = true;
+  renderDollDrawer();
+  audio.play("ui.tap");
+}
+
+function closeDollDrawer() {
+  const drawer = $("#doll-drawer");
+  if (!drawer || drawer.hidden) return;
+  drawer.hidden = true;
+  $("#doll-drawer-tab").setAttribute("aria-expanded", "false");
+  $("#doll-drawer-tab").hidden = state.house.mode === "edit";
+  audio.play("ui.tap");
+}
+
+function bindDollDrawer() {
+  const tab = $("#doll-drawer-tab");
+  if (!tab) return;
+  tab.addEventListener("click", () => {
+    if ($("#doll-drawer").hidden) openDollDrawer();
+    else closeDollDrawer();
+  });
+  $("#doll-drawer-close").addEventListener("click", closeDollDrawer);
+  $("#doll-drawer-handle").addEventListener("click", closeDollDrawer);
+  // Dragging a doll from the room down onto the open drawer stows it.
+  window.addEventListener("pointerup", (e) => {
+    const d = state.drawerRoomDrag;
+    state.drawerRoomDrag = null;
+    if (!d || !d.moved) return;
+    const drawer = $("#doll-drawer");
+    if (!drawer || drawer.hidden) return;
+    const r = drawer.getBoundingClientRect();
+    if (e.clientY >= r.top && e.clientX >= r.left && e.clientX <= r.right) {
+      stowDollFromDrawer(d.dollId);
+    }
+  }, true);
+}

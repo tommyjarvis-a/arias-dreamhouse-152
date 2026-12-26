@@ -4,7 +4,7 @@
 // writes the design-contract alias `schemaVersion: 1` (Game Designer contracts/edit-mode.json).
 // Optional design fields (characters, wardrobe, wishes, unlocked, settings incl. sandboxUnlockAll)
 // are preserved across load/save/reset even though the engine sanitizer does not know them.
-import { SAVE_KEY, SCHEMA, createHouse, sanitizeHouse, resetRoom as resetRoomState } from "./engine.js";
+import { SAVE_KEY, SCHEMA, createHouse, sanitizeHouse, resetRoom as resetRoomState, reconcileCast } from "./engine.js";
 
 export const PHOTO_DB = "dreamhouse152.photos";
 export const PHOTO_STORE = "photos";
@@ -206,6 +206,7 @@ function pickOptional(raw) {
   if (raw.settings !== undefined) out.settings = sanitizeSettings(raw.settings);
   out.dollNames = sanitizeDollNames(raw.dollNames);
   out.activeDollId = sanitizeActiveDollId(raw.activeDollId);
+  out.drawer = Array.isArray(raw.drawer) ? [...new Set(raw.drawer.filter((x) => typeof x === "string"))] : [];
   return out;
 }
 
@@ -280,7 +281,7 @@ export function loadHouse(data, storage = globalThis.localStorage) {
   }
   house.schemaVersion = SCHEMA_VERSION;
   Object.assign(house, pickOptional(mig.raw));
-  return house;
+  return reconcileCast(house, data);
 }
 
 export function saveHouse(state, storage = globalThis.localStorage) {
@@ -343,7 +344,7 @@ function normalizeLoaded(migRaw, data) {
   const house = sanitizeHouse(migRaw, data);
   house.schemaVersion = SCHEMA_VERSION;
   Object.assign(house, pickOptional(migRaw));
-  return house;
+  return reconcileCast(house, data);
 }
 
 /** Async save: writes localStorage (fallback/compat) and IndexedDB (primary). Returns { ok, indexedDB, localStorage }. */
