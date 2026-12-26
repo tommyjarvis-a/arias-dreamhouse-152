@@ -239,6 +239,60 @@
         "w": 980,
         "h": 640
       }
+    },
+    "living_room": {
+      "plate": "assets/rooms/living_room.webp",
+      "thumb": "assets/rooms/living_room_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "bedroom": {
+      "plate": "assets/rooms/bedroom.webp",
+      "thumb": "assets/rooms/bedroom_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "coffee_shop": {
+      "plate": "assets/rooms/coffee_shop.webp",
+      "thumb": "assets/rooms/coffee_shop_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "flower_shop": {
+      "plate": "assets/rooms/flower_shop.webp",
+      "thumb": "assets/rooms/flower_shop_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "art_room": {
+      "plate": "assets/rooms/art_room.webp",
+      "thumb": "assets/rooms/art_room_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "winter_room": {
+      "plate": "assets/rooms/winter_room.webp",
+      "thumb": "assets/rooms/winter_room_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "doctors_office": {
+      "plate": "assets/rooms/doctors_office.webp",
+      "thumb": "assets/rooms/doctors_office_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "playground": {
+      "plate": "assets/rooms/playground.webp",
+      "thumb": "assets/rooms/playground_thumb.webp",
+      "w": 1470,
+      "h": 640
+    },
+    "sports_zone": {
+      "plate": "assets/rooms/sports_zone.webp",
+      "thumb": "assets/rooms/sports_zone_thumb.webp",
+      "w": 1470,
+      "h": 640
     }
   },
   "thumbs": {

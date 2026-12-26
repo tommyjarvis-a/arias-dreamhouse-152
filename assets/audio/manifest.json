@@ -81,6 +81,60 @@
       "mp3": "assets/audio/music/kitchen-bakery.mp3",
       "loop": true,
       "status": "pending"
+    },
+    "bgm.living_room": {
+      "m4a": "assets/audio/music/living_room.m4a",
+      "mp3": "assets/audio/music/living_room.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.bedroom": {
+      "m4a": "assets/audio/music/bedroom.m4a",
+      "mp3": "assets/audio/music/bedroom.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.coffee_shop": {
+      "m4a": "assets/audio/music/coffee_shop.m4a",
+      "mp3": "assets/audio/music/coffee_shop.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.flower_shop": {
+      "m4a": "assets/audio/music/flower_shop.m4a",
+      "mp3": "assets/audio/music/flower_shop.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.art_room": {
+      "m4a": "assets/audio/music/art_room.m4a",
+      "mp3": "assets/audio/music/art_room.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.winter_room": {
+      "m4a": "assets/audio/music/winter_room.m4a",
+      "mp3": "assets/audio/music/winter_room.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.doctors_office": {
+      "m4a": "assets/audio/music/doctors_office.m4a",
+      "mp3": "assets/audio/music/doctors_office.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.playground": {
+      "m4a": "assets/audio/music/playground.m4a",
+      "mp3": "assets/audio/music/playground.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.sports_zone": {
+      "m4a": "assets/audio/music/sports_zone.m4a",
+      "mp3": "assets/audio/music/sports_zone.mp3",
+      "loop": true,
+      "status": "pending"
     }
   },
   "stems": {

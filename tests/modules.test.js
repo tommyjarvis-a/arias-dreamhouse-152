@@ -30,7 +30,7 @@ test("storage: corrupted JSON recovers to defaults and keeps a backup", () => {
   const store = memStorage();
   store.setItem(SAVE_KEY, "{not json");
   const h = storage.loadHouse(data, store);
-  assert.equal(h.currentRoom, "kitchen-bakery");
+  assert.equal(h.currentRoom, "living_room");
   assert.equal(h.schema, 1);
   assert.equal(store.getItem(storage.BACKUP_KEY), "{not json");
 });
@@ -73,20 +73,20 @@ test("storage: future schema falls back to defaults", () => {
   store.setItem(SAVE_KEY, JSON.stringify({ schema: 99, rooms: {} }));
   assert.equal(storage.loadHouse(data, store).schema, 1);
   store.setItem(SAVE_KEY, JSON.stringify({ schemaVersion: 3, rooms: {} }));
-  assert.equal(storage.loadHouse(data, store).currentRoom, "kitchen-bakery");
+  assert.equal(storage.loadHouse(data, store).currentRoom, "living_room");
 });
 
 test("storage: proto save round-trip still works and writes schemaVersion", () => {
   const store = memStorage();
   const h = createHouse(data);
-  paintSurface(h, data, "kitchen-bakery", "wall", "wall-lavender");
+  paintSurface(h, data, "living_room", "wall", "wall-lavender");
   h.muted = true;
   assert.equal(storage.saveHouse(h, store), true);
   const raw = JSON.parse(store.getItem(SAVE_KEY));
   assert.equal(raw.schema, 1);
   assert.equal(raw.schemaVersion, 1);
   const loaded = storage.loadHouse(data, store);
-  assert.equal(loaded.rooms["kitchen-bakery"].wall, "wall-lavender");
+  assert.equal(loaded.rooms["living_room"].wall, "wall-lavender");
   assert.equal(loaded.muted, true);
 });
 
@@ -104,7 +104,7 @@ test("storage: v1 fields persist with safe defaults and sanitizing", () => {
   h.owned = ["shop_outfit_rainbow_dress"];
   h.story = { hearts: 5, stage: "baby", baby: { present: true, need: "checkup" } };
   h.winter = { decorations: ["shop_winter_ornament_set"], santaActive: true };
-  h.drawings = [{ id: "d1", createdAt: 5, placement: { roomId: "living-lounge", frameId: "f2" } }];
+  h.drawings = [{ id: "d1", createdAt: 5, placement: { roomId: "living_room", frameId: "f2" } }];
   h.settings = { sandboxUnlockAll: true, santaDecemberHighlight: false, volume: 3 };
   storage.saveHouse(h, store);
   const v1 = storage.getV1State(storage.loadHouse(data, store));
@@ -113,7 +113,7 @@ test("storage: v1 fields persist with safe defaults and sanitizing", () => {
   assert.equal(v1.story.stage, "baby");
   assert.equal(v1.story.baby.need, "checkup");
   assert.equal(v1.winter.santaActive, true);
-  assert.deepEqual(v1.drawings[0].placement, { roomId: "living-lounge", frameId: "f2" });
+  assert.deepEqual(v1.drawings[0].placement, { roomId: "living_room", frameId: "f2" });
   assert.equal(v1.settings.sandboxUnlockAll, true);
   assert.equal(v1.settings.santaDecemberHighlight, false);
   assert.equal(v1.settings.volume, 1);
@@ -129,21 +129,21 @@ test("storage: v1 fields persist with safe defaults and sanitizing", () => {
 test("storage: atomic single-room reset preserves other rooms, mute, wardrobe and v1 fields", () => {
   const store = memStorage();
   const h = storage.loadHouse(data, store);
-  paintSurface(h, data, "kitchen-bakery", "wall", "wall-gold-stars");
-  paintSurface(h, data, "pool-garden", "floor", "floor-mint");
+  paintSurface(h, data, "living_room", "wall", "wall-gold-stars");
+  paintSurface(h, data, "playground", "floor", "floor-mint");
   h.muted = true;
   h.wardrobe = { aria: { outfit: "shop_outfit_rainbow_dress" } };
   h.cash = { balance: 5, lifetimeEarned: 5 };
   h.owned = ["shop_toy_teddy"];
   h.story = { hearts: 3, stage: "friendship", baby: { present: false, need: "none" } };
   storage.saveHouse(h, store);
-  const res = storage.resetRoom("kitchen-bakery", data, store);
+  const res = storage.resetRoom("living_room", data, store);
   assert.equal(res.ok, true);
   assert.equal(res.saved, true);
   const after = storage.loadHouse(data, store);
-  const kitchen = data.rooms.find((r) => r.id === "kitchen-bakery");
-  assert.equal(after.rooms["kitchen-bakery"].wall, kitchen.defaults.wall);
-  assert.equal(after.rooms["pool-garden"].floor, "floor-mint");
+  const kitchen = data.rooms.find((r) => r.id === "living_room");
+  assert.equal(after.rooms["living_room"].wall, kitchen.defaults.wall);
+  assert.equal(after.rooms["playground"].floor, "floor-mint");
   assert.equal(after.muted, true);
   assert.deepEqual(after.wardrobe, { aria: { outfit: "shop_outfit_rainbow_dress" } });
   assert.equal(after.cash.balance, 5);
@@ -155,11 +155,11 @@ test("storage: atomic single-room reset preserves other rooms, mute, wardrobe an
 test("storage: mute helpers persist only mute", () => {
   const store = memStorage();
   const h = storage.loadHouse(data, store);
-  paintSurface(h, data, "bedroom-dressup", "wall", "wall-mint");
+  paintSurface(h, data, "bedroom", "wall", "wall-mint");
   storage.saveHouse(h, store);
   assert.equal(storage.saveMuted(true, data, store), true);
   assert.equal(storage.loadMuted(data, store), true);
-  assert.equal(storage.loadHouse(data, store).rooms["bedroom-dressup"].wall, "wall-mint");
+  assert.equal(storage.loadHouse(data, store).rooms["bedroom"].wall, "wall-mint");
 });
 
 test("storage: settings update merges parent settings", () => {
@@ -174,12 +174,12 @@ test("storage: Photo Booth + drawings fall back to memory without IndexedDB", as
   assert.equal(typeof globalThis.indexedDB, "undefined");
   assert.equal(await storage.photoBackend(), "memory");
   const blob = new Blob(["png-bytes"], { type: "image/png" });
-  const p = await storage.savePhoto(blob, { roomId: "living-lounge" });
+  const p = await storage.savePhoto(blob, { roomId: "living_room" });
   assert.equal(p.ok, true);
   assert.equal(await storage.putPhoto("legacy-1", blob), true);
   assert.equal((await storage.listPhotos()).length, 2);
   assert.ok(await storage.getPhoto("legacy-1"));
-  assert.equal((await storage.getPhoto(p.id)).meta.roomId, "living-lounge");
+  assert.equal((await storage.getPhoto(p.id)).meta.roomId, "living_room");
 
   for (let i = 0; i < 24; i++) {
     const d = await storage.saveDrawing(blob, { id: "draw-" + i, placement: { roomId: "art_room", frameId: null } });
@@ -190,8 +190,8 @@ test("storage: Photo Booth + drawings fall back to memory without IndexedDB", as
   assert.equal(full.reason, "limit-count");
   assert.equal((await storage.listDrawings()).length, 24);
   assert.equal((await storage.replaceDrawing("draw-3", new Blob(["new"]))).ok, true);
-  assert.equal(await storage.setDrawingPlacement("draw-3", { roomId: "bedroom-dressup", frameId: "hook-1" }), true);
-  assert.deepEqual((await storage.getDrawing("draw-3")).placement, { roomId: "bedroom-dressup", frameId: "hook-1" });
+  assert.equal(await storage.setDrawingPlacement("draw-3", { roomId: "bedroom", frameId: "hook-1" }), true);
+  assert.deepEqual((await storage.getDrawing("draw-3")).placement, { roomId: "bedroom", frameId: "hook-1" });
   assert.equal(await storage.getPhoto("draw-3"), null);
   assert.equal((await storage.listPhotos()).length, 2);
   assert.equal(await storage.deletePhoto("legacy-1"), true);
@@ -214,7 +214,7 @@ test("storage: async IndexedDB house save falls back to localStorage in Node", a
   const loaded = await storage.loadHouseAsync(data, store);
   assert.equal(loaded.cash.balance, 3);
   store.setItem(SAVE_KEY, "garbage{");
-  assert.equal((await storage.loadHouseAsync(data, store)).currentRoom, "kitchen-bakery");
+  assert.equal((await storage.loadHouseAsync(data, store)).currentRoom, "living_room");
 });
 
 // ---------------------------------------------------------------- audio
@@ -247,7 +247,7 @@ test("audio: mute toggle, unlock state, getAudioState without Web Audio", async 
   a.setMuted(false);
   assert.equal(await a.unlock(), false); // no AudioContext in Node: stays locked, no throw
   a.playSfx("ui.tap");
-  await a.setRoomBgm("kitchen-bakery", 500);
+  await a.setRoomBgm("living_room", 500);
   a.bindUnlock({ addEventListener() {} });
 });
 
@@ -339,7 +339,7 @@ test("sw: versioned two-tier caches, precache list resolves to real files", asyn
   let p;
   listeners.install({ waitUntil: (x) => { p = x; } });
   await p;
-  const cached = [...stores.get(shell[1] + "0.1.0-proto").keys()];
+  const cached = [...stores.get(shell[1] + "0.2.0-v1core").keys()];
   assert.ok(cached.includes("./index.html"));
   for (const u of cached) {
     const rel = u === "./" ? "index.html" : u.replace(/^\.\//, "");
@@ -349,11 +349,11 @@ test("sw: versioned two-tier caches, precache list resolves to real files", asyn
 
 test("sw: activate prunes old dreamhouse caches and keeps current ones", async () => {
   const { listeners, stores } = loadSw();
-  for (const n of ["dreamhouse152-v0.1.0", "dreamhouse152-runtime-v0.1.0", "dreamhouse-shell-v0", "dreamhouse152-shell-v0.1.0-proto", "dreamhouse152-packs-v0.1.0-proto", "other-cache"]) stores.set(n, new Map());
+  for (const n of ["dreamhouse152-v0.1.0", "dreamhouse152-runtime-v0.1.0", "dreamhouse-shell-v0", "dreamhouse152-shell-v0.2.0-v1core", "dreamhouse152-packs-v0.2.0-v1core", "other-cache"]) stores.set(n, new Map());
   let p;
   listeners.activate({ waitUntil: (x) => { p = x; } });
   await p;
-  assert.deepEqual([...stores.keys()].sort(), ["dreamhouse152-packs-v0.1.0-proto", "dreamhouse152-shell-v0.1.0-proto", "other-cache"]);
+  assert.deepEqual([...stores.keys()].sort(), ["dreamhouse152-packs-v0.2.0-v1core", "dreamhouse152-shell-v0.2.0-v1core", "other-cache"]);
 });
 
 test("sw: GET_CACHE_INFO replies, cross-origin and non-GET are ignored", async () => {
@@ -363,8 +363,8 @@ test("sw: GET_CACHE_INFO replies, cross-origin and non-GET are ignored", async (
   listeners.message({ data: { type: "GET_CACHE_INFO" }, ports: [{ postMessage: (m) => { reply = m; } }], waitUntil: (x) => { p = x; } });
   await p;
   assert.equal(reply.type, "CACHE_INFO");
-  assert.equal(reply.shell, "dreamhouse152-shell-v0.1.0-proto");
-  assert.equal(reply.packs, "dreamhouse152-packs-v0.1.0-proto");
+  assert.equal(reply.shell, "dreamhouse152-shell-v0.2.0-v1core");
+  assert.equal(reply.packs, "dreamhouse152-packs-v0.2.0-v1core");
   let responded = false;
   listeners.fetch({ request: { method: "GET", url: "https://cdn.example.com/x.js", headers: new Headers() }, respondWith: () => { responded = true; } });
   assert.equal(responded, false);

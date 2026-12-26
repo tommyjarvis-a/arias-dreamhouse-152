@@ -17,40 +17,145 @@
     <header id="hud">
       <button type="button" id="house-map-btn" class="kid-btn" data-testid="house-map" aria-label="House map">🏡</button>
       <div class="hud-spacer"></div>
-      <button type="button" id="edit-mode-toggle" class="kid-btn" data-testid="edit-mode-toggle" aria-label="Decorate" aria-pressed="false">🖌️</button>
-      <button type="button" id="room-reset" class="kid-btn" data-testid="room-reset" aria-label="Tidy room">✨</button>
-      <button type="button" id="audio-mute" class="kid-btn" data-testid="audio-mute" aria-label="Sound" aria-pressed="false">🔊</button>
-      <span id="app-version" data-testid="app-version">0.1.0-proto</span>
+      <button type="button" id="hud-cash-purse" class="kid-btn cash-pill" data-testid="hud-cash-purse" aria-label="Cash purse and Shop Shelf (hold 3s for parent settings)">
+        <span class="purse-ico">👛</span>
+        <span class="coin-ico">🪙</span>
+        <span id="cash-balance" data-testid="cash-balance">0</span>
+      </button>
+      <div class="hud-spacer"></div>
+      <button type="button" id="room-reset" class="kid-btn" data-testid="room-reset" aria-label="Quick room reset (2-tap confirm)">✨</button>
+      <button type="button" id="edit-mode-toggle" class="kid-btn" data-testid="edit-mode-toggle" aria-label="Edit mode" aria-pressed="false">✏️</button>
+      <span id="app-version" data-testid="app-version">0.2.0-v1core</span>
     </header>
 
     <main id="stage" data-testid="stage">
       <svg id="scene" xmlns="http://www.w3.org/2000/svg" aria-label="Dollhouse">
         <g id="world"></g>
       </svg>
+
       <nav id="elevator-shaft" data-testid="elevator" aria-label="Glowing pink elevator">
-        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="roof" data-testid="elevator-roof" aria-label="Rooftop Pool & Garden Terrace">🌴</button>
-        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="upper" data-testid="elevator-upper" aria-label="Aria's Bedroom">🛏️</button>
-        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="ground" data-testid="elevator-ground" aria-label="Downstairs">🛋️</button>
+        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="floor_3" data-testid="elevator-floor_3" aria-label="3rd Floor">3</button>
+        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="floor_2" data-testid="elevator-floor_2" aria-label="2nd Floor">2</button>
+        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="floor_1" data-testid="elevator-floor_1" aria-label="1st Floor">1</button>
+        <button type="button" class="kid-btn floor-btn elev-btn outdoor-btn" data-floor="outdoor" data-testid="elevator-outdoor" aria-label="Outdoor">🌳</button>
       </nav>
+
+      <button type="button" id="pan-left" class="kid-btn edge-arrow edge-left" data-testid="pan-left" aria-label="Previous room" hidden>◀️</button>
+      <button type="button" id="pan-right" class="kid-btn edge-arrow edge-right" data-testid="pan-right" aria-label="Next room" hidden>▶️</button>
+
+      <!-- Active room interactive station dock (pre-reader icon-first) -->
+      <div id="station-dock" class="station-dock" data-testid="station-dock" aria-label="Room activities"></div>
     </main>
 
-    <section id="edit-drawer" hidden aria-label="Decorate drawer">
-      <div class="drawer-row" id="wall-swatches" aria-label="Wall colors"></div>
-      <div class="drawer-row" id="floor-swatches" aria-label="Floor colors"></div>
-      <div class="drawer-row" id="decor-swatches" aria-label="Decor"></div>
+    <!-- 4-tab Edit Mode Tray -->
+    <section id="edit-drawer" data-testid="edit-drawer" hidden aria-label="Edit mode tray">
+      <div class="edit-tabs" role="tablist">
+        <button type="button" class="kid-btn tab-btn active" data-tab="paint" data-testid="edit-tab-paint" aria-label="Paint and flooring">🎨</button>
+        <button type="button" class="kid-btn tab-btn" data-tab="wallpaper" data-testid="edit-tab-wallpaper" aria-label="Wallpaper">🌸</button>
+        <button type="button" class="kid-btn tab-btn" data-tab="furniture" data-testid="edit-tab-furniture" aria-label="Furniture">🛋️</button>
+        <button type="button" class="kid-btn tab-btn" data-tab="stickers" data-testid="edit-tab-stickers" aria-label="Stickers">⭐</button>
+        <div class="tab-spacer"></div>
+        <button type="button" id="edit-undo" class="kid-btn tool-btn" data-testid="edit-undo" aria-label="Undo">↩️</button>
+        <button type="button" id="edit-eraser" class="kid-btn tool-btn" data-testid="edit-eraser" aria-label="Eraser" aria-pressed="false">🧹</button>
+        <button type="button" id="edit-trash" class="kid-btn tool-btn" data-testid="edit-trash" aria-label="Trashcan">🗑️</button>
+      </div>
+      <div class="drawer-row" id="edit-items" data-testid="edit-items"></div>
     </section>
   </div>
 
-  <div id="map-modal" class="modal" hidden>
+  <!-- Visual House Map Modal -->
+  <div id="map-modal" class="modal" data-testid="map-modal" hidden>
     <div class="modal-card map-card">
-      <button type="button" id="map-close" class="kid-btn close-btn" data-testid="map-close" aria-label="Close map">✖️</button>
+      <div class="modal-head">
+        <span class="modal-ico">🏡🗺️</span>
+        <button type="button" id="map-shop-btn" class="kid-btn" data-testid="map-shop-btn" aria-label="Shop Shelf">🛍️</button>
+        <button type="button" id="map-close" class="kid-btn close-btn" data-testid="map-close" aria-label="Close map">✖️</button>
+      </div>
       <div id="map-grid" class="map-grid"></div>
     </div>
   </div>
 
-  <div id="whats-new" class="modal" hidden>
+  <!-- Shop Shelf Modal -->
+  <div id="shop-modal" class="modal" data-testid="shop-modal" hidden>
+    <div class="modal-card shop-card">
+      <div class="modal-head">
+        <span class="modal-ico">🛍️ 🪙 <strong id="shop-cash-display">0</strong></span>
+        <button type="button" id="shop-close" class="kid-btn close-btn" data-testid="shop-close" aria-label="Close shop">✖️</button>
+      </div>
+      <div id="shop-grid" class="shop-grid" data-testid="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Parent Settings Modal (3-second hold on Cash Purse) -->
+  <div id="parent-modal" class="modal" data-testid="parent-modal" hidden>
+    <div class="modal-card parent-card">
+      <div class="modal-head">
+        <span class="modal-ico">⚙️ 🔒</span>
+        <button type="button" id="parent-close" class="kid-btn close-btn" data-testid="parent-close" aria-label="Close settings">✖️</button>
+      </div>
+      <div class="parent-rows">
+        <button type="button" id="toggle-sandbox" class="kid-btn wide-btn" data-testid="toggle-sandbox">🔓 Sandbox Unlock All: OFF</button>
+        <button type="button" id="toggle-mute" class="kid-btn wide-btn" data-testid="toggle-mute">🔊 Sound: ON</button>
+        <button type="button" id="toggle-december" class="kid-btn wide-btn" data-testid="toggle-december">🎅 December Highlight: ON</button>
+        <button type="button" id="replay-story-btn" class="kid-btn wide-btn" data-testid="replay-story-btn">💖 Replay Ken &amp; Stork Story</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Art Room Finger-Drawing Easel Modal -->
+  <div id="easel-modal" class="modal" data-testid="easel-modal" hidden>
+    <div class="modal-card easel-card">
+      <div class="modal-head">
+        <span class="modal-ico">🎨</span>
+        <div class="easel-actions">
+          <button type="button" id="easel-undo" class="kid-btn" data-testid="easel-undo" aria-label="Undo stroke">↩️</button>
+          <button type="button" id="easel-clear" class="kid-btn" data-testid="easel-clear" aria-label="Clear canvas">🧹</button>
+          <button type="button" id="easel-save" class="kid-btn save-btn" data-testid="easel-save" aria-label="Save drawing">🖼️✅</button>
+          <button type="button" id="easel-close" class="kid-btn close-btn" data-testid="easel-close" aria-label="Close easel">✖️</button>
+        </div>
+      </div>
+      <canvas id="easel-canvas" data-testid="easel-canvas" width="640" height="440"></canvas>
+      <div class="easel-toolbar">
+        <div id="easel-colors" class="easel-group"></div>
+        <div id="easel-sizes" class="easel-group">
+          <button type="button" class="kid-btn size-btn" data-size="5" data-testid="brush-small">•</button>
+          <button type="button" class="kid-btn size-btn active" data-size="12" data-testid="brush-medium">●</button>
+          <button type="button" class="kid-btn size-btn" data-size="24" data-testid="brush-large">⬤</button>
+        </div>
+        <div id="easel-stamps" class="easel-group">
+          <button type="button" class="kid-btn stamp-btn" data-stamp="⭐">⭐</button>
+          <button type="button" class="kid-btn stamp-btn" data-stamp="💖">💖</button>
+          <button type="button" class="kid-btn stamp-btn" data-stamp="🌸">🌸</button>
+          <button type="button" class="kid-btn stamp-btn" data-stamp="🐾">🐾</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sports Mini-Game Overlay Modal -->
+  <div id="sports-modal" class="modal" data-testid="sports-modal" hidden>
+    <div class="modal-card sports-card">
+      <div class="modal-head">
+        <span id="sports-title" class="modal-ico">🏀</span>
+        <button type="button" id="sports-close" class="kid-btn close-btn" data-testid="sports-close" aria-label="Close sport">✖️</button>
+      </div>
+      <div id="sports-arena" class="sports-arena" data-testid="sports-arena">
+        <div id="sports-target" class="sports-target" data-testid="sports-target">🥅</div>
+        <div id="sports-ball" class="sports-ball" data-testid="sports-ball">🏀</div>
+      </div>
+      <div class="sports-controls">
+        <button type="button" id="sports-action-btn" class="kid-btn big-ok" data-testid="sports-action-btn">⚡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stork / Celebration Banner -->
+  <div id="celebration-banner" class="celebration-banner" data-testid="celebration-banner" hidden></div>
+
+  <!-- Once-per-version What's New Modal -->
+  <div id="whats-new" class="modal" data-testid="whats-new" hidden>
     <div class="modal-card whats-card">
-      <div class="whats-hero">🏠✨</div>
+      <div class="whats-hero">🏡✨</div>
       <ul id="whats-new-list"></ul>
       <button type="button" id="whats-new-close" class="kid-btn big-ok" data-testid="whats-new-close" aria-label="Play">💖</button>
     </div>

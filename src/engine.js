@@ -1,4 +1,4 @@
-// Pure dollhouse state + drag/snap math. No DOM access, so Node tests can import it.
+// Pure dollhouse state + drag/snap/edit math. No DOM access, so Node tests can import it.
 export const SCHEMA = 1;
 export const SAVE_KEY = "dreamhouse152.save.v1";
 
@@ -6,10 +6,25 @@ export function roomById(data, id) {
   return data.rooms.find((r) => r.id === id) || null;
 }
 
+export function allCatalogItems(data) {
+  const cat = data.catalog || {};
+  return [
+    ...(cat.characters || []),
+    ...(cat.props || []),
+    ...(cat.decor || []),
+    ...(cat.stickers || [])
+  ];
+}
+
+export function catalogItemById(data, id) {
+  return allCatalogItems(data).find((it) => it.id === id) || null;
+}
+
 export function defaultRoomState(room) {
   return {
     wall: room.defaults.wall,
     floor: room.defaults.floor,
+    wallpaper: room.defaults.wallpaper || null,
     items: room.items.map((it, i) => ({
       uid: room.id + ":" + it.id + ":" + i,
       id: it.id,
@@ -21,201 +36,219 @@ export function defaultRoomState(room) {
   };
 }
 
+export function defaultV1Fields() {
+  return {
+    cash: { balance: 0, lifetimeEarned: 0 },
+    owned: [],
+    drawings: [],
+    story: { hearts: 0, stage: "friendship", baby: { present: false, need: "none" } },
+    winter: { decorations: ["christmas_tree"], santaActive: false },
+    settings: { audio: true, music: true, volume: 0.8, sandboxUnlockAll: false, santaDecemberHighlight: true }
+  };
+}
+
 export function createHouse(data) {
   const rooms = {};
   for (const room of data.rooms) rooms[room.id] = defaultRoomState(room);
+  const firstRoom = data.rooms.find((r) => r.id === "living_room") || data.rooms[0];
   return {
     schema: SCHEMA,
-    currentRoom: data.rooms.some((r) => r.id === "kitchen-bakery") ? "kitchen-bakery" : data.rooms[0].id,
+    schemaVersion: SCHEMA,
+    currentRoom: firstRoom ? firstRoom.id : "living_room",
     mode: "play",
     muted: false,
-    rooms
+    rooms,
+    ...defaultV1Fields()
   };
 }
 
-function clone(v) {
-  return JSON.parse(JSON.stringify(v));
-}
-
-export function cloneHouse(state) {
-  return clone(state);
-}
-
-const WALL_IDS = (data) => new Set(data.swatches.walls.map((s) => s.id));
-const FLOOR_IDS = (data) => new Set(data.swatches.floors.map((s) => s.id));
-
-export function paintSurface(state, data, roomId, surface, swatchId) {
-  const room = state.rooms[roomId];
-  if (!room) return { ok: false, reason: "no-room" };
-  if (surface !== "wall" && surface !== "floor") return { ok: false, reason: "bad-surface" };
-  const allowed = surface === "wall" ? WALL_IDS(data) : FLOOR_IDS(data);
-  if (!allowed.has(swatchId)) return { ok: false, reason: "bad-swatch" };
-  room[surface] = swatchId;
-  return { ok: true, roomId, surface, swatchId };
-}
-
-export function surfaceAt(roomDef, x, y) {
-  const w = roomDef.surfaces.wall;
-  const f = roomDef.surfaces.floor;
-  if (x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h) return "floor";
-  if (x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) return "wall";
-  return null;
-}
-
-let decorSeq = 1;
-export function placeDecor(state, data, roomId, decorId, x, y) {
-  const room = state.rooms[roomId];
-  const def = roomById(data, roomId);
-  if (!room || !def) return { ok: false, reason: "no-room" };
-  if (!data.catalog.decor[decorId]) return { ok: false, reason: "bad-decor" };
-  const p = clampToRoom(def, x, y);
-  const item = {
-    uid: roomId + ":decor:" + decorId + ":" + decorSeq++,
-    id: decorId,
-    kind: "decor",
-    x: p.x,
-    y: p.y,
-    decor: true
-  };
-  room.items.push(item);
-  return { ok: true, item };
-}
-
-export function resetRoom(state, data, roomId) {
-  const def = roomById(data, roomId);
-  if (!def || !state.rooms[roomId]) return { ok: false, reason: "no-room" };
-  state.rooms[roomId] = defaultRoomState(def);
-  return { ok: true, roomId };
-}
-
-export function clampToRoom(roomDef, x, y, margin = 36) {
-  const maxX = roomDef.rect.w - margin;
-  const minY = 80;
-  const maxY = roomDef.rect.h - 18;
-  return {
-    x: Math.min(maxX, Math.max(margin, x)),
-    y: Math.min(maxY, Math.max(minY, y))
-  };
-}
-
-export function isOutOfBounds(roomDef, x, y, slack = 40) {
-  return x < -slack || y < -slack || x > roomDef.rect.w + slack || y > roomDef.rect.h + slack;
-}
-
-function dist(ax, ay, bx, by) {
-  return Math.hypot(ax - bx, ay - by);
-}
-
-export function findSnapZone(roomDef, itemId, x, y) {
-  let best = null;
-  let bestD = Infinity;
-  for (const z of roomDef.zones || []) {
-    if (!z.accepts.includes(itemId)) continue;
-    const d = dist(x, y, z.x, z.y);
-    if (d <= z.r && d < bestD) {
-      best = z;
-      bestD = d;
-    }
+function validSwatch(data, kind, id) {
+  if (kind === "wallpaper") {
+    if (id === null) return true;
+    const list = (data.swatches && data.swatches.wallpapers) || [];
+    return list.some((s) => s.id === id);
   }
-  return best;
-}
-
-export function compatibleZones(roomDef, itemId) {
-  return (roomDef.zones || []).filter((z) => z.accepts.includes(itemId));
-}
-
-// Resolve a drop in room-local coordinates.
-// Returns { action: "snap"|"place"|"snapback", x, y, zone, reaction }
-export function resolveDrop(roomDef, item, x, y, origin) {
-  if (isOutOfBounds(roomDef, x, y)) {
-    return { action: "snapback", x: origin.x, y: origin.y, zone: null, reaction: null };
-  }
-  const zone = findSnapZone(roomDef, item.id, x, y);
-  if (zone) {
-    return {
-      action: "snap",
-      x: zone.x,
-      y: zone.y,
-      zone: zone.id,
-      reaction: reactionFor(zone, item)
-    };
-  }
-  const p = clampToRoom(roomDef, x, y);
-  return { action: "place", x: p.x, y: p.y, zone: null, reaction: null };
-}
-
-export function reactionFor(zone, item) {
-  if (!zone) return null;
-  if (zone.kind === "oven" && (item.id === "cupcake" || item.id === "mixing-bowl")) return "bake.ding";
-  if (zone.kind === "pool") return "pool.splash";
-  if (zone.kind === "mirror") return "salon.snip";
-  if (zone.kind === "garden") return "sparkle.cue";
-  if (zone.kind === "stage") return "sparkle.cue";
-  if (zone.kind === "outfit") return "sparkle.cue";
-  if (zone.kind === "chair" || zone.kind === "counter") return "sparkle.cue";
-  return "sparkle.cue";
-}
-
-export function moveItem(state, roomId, uid, x, y) {
-  const room = state.rooms[roomId];
-  if (!room) return false;
-  const item = room.items.find((it) => it.uid === uid);
-  if (!item) return false;
-  item.x = x;
-  item.y = y;
-  return true;
+  const list = kind === "wall"
+    ? [...((data.swatches && data.swatches.walls) || []), ...((data.swatches && data.swatches.wallpapers) || [])]
+    : ((data.swatches && data.swatches.floors) || []);
+  return list.some((s) => s.id === id);
 }
 
 export function sanitizeHouse(raw, data) {
-  const fresh = createHouse(data);
-  if (!raw || typeof raw !== "object" || raw.schema !== SCHEMA || !raw.rooms || typeof raw.rooms !== "object") {
-    return fresh;
-  }
-  const walls = WALL_IDS(data);
-  const floors = FLOOR_IDS(data);
-  for (const def of data.rooms) {
-    const saved = raw.rooms[def.id];
-    if (!saved || typeof saved !== "object") continue;
-    const room = fresh.rooms[def.id];
-    if (walls.has(saved.wall)) room.wall = saved.wall;
-    if (floors.has(saved.floor)) room.floor = saved.floor;
-    if (Array.isArray(saved.items)) {
-      const items = [];
-      for (const it of saved.items) {
-        if (!it || typeof it !== "object") continue;
-        if (typeof it.uid !== "string" || typeof it.id !== "string") continue;
-        if (!Number.isFinite(it.x) || !Number.isFinite(it.y)) continue;
-        const known = data.catalog.characters[it.id] || data.catalog.props[it.id] || data.catalog.decor[it.id];
-        if (!known) continue;
-        const p = clampToRoom(def, it.x, it.y);
-        items.push({
-          uid: it.uid,
-          id: it.id,
-          kind: typeof it.kind === "string" ? it.kind : "prop",
-          x: p.x,
-          y: p.y,
-          decor: !!it.decor
-        });
+  const clean = createHouse(data);
+  if (!raw || typeof raw !== "object" || raw.schema !== SCHEMA) return clean;
+  if (roomById(data, raw.currentRoom)) clean.currentRoom = raw.currentRoom;
+  if (raw.mode === "play" || raw.mode === "edit") clean.mode = raw.mode;
+  if (typeof raw.muted === "boolean") clean.muted = raw.muted;
+
+  const known = new Set(allCatalogItems(data).map((c) => c.id));
+  if (raw.rooms && typeof raw.rooms === "object") {
+    for (const room of data.rooms) {
+      const saved = raw.rooms[room.id];
+      if (!saved || typeof saved !== "object") continue;
+      const dst = clean.rooms[room.id];
+      if (validSwatch(data, "wall", saved.wall)) dst.wall = saved.wall;
+      if (validSwatch(data, "floor", saved.floor)) dst.floor = saved.floor;
+      if ("wallpaper" in saved && validSwatch(data, "wallpaper", saved.wallpaper)) {
+        dst.wallpaper = saved.wallpaper;
       }
-      if (items.length) room.items = items;
+      if (Array.isArray(saved.items)) {
+        const items = [];
+        for (const it of saved.items) {
+          if (!it || typeof it !== "object" || typeof it.uid !== "string" || !known.has(it.id)) continue;
+          const x = Number.isFinite(it.x) ? clamp(it.x, 30, room.rect.w - 30) : room.rect.w / 2;
+          const y = Number.isFinite(it.y) ? clamp(it.y, 40, room.rect.h - 10) : room.rect.h - 40;
+          items.push({
+            uid: it.uid,
+            id: it.id,
+            kind: typeof it.kind === "string" ? it.kind : "prop",
+            x,
+            y,
+            decor: Boolean(it.decor)
+          });
+        }
+        if (items.length) dst.items = items;
+      }
     }
   }
-  if (typeof raw.currentRoom === "string" && fresh.rooms[raw.currentRoom]) fresh.currentRoom = raw.currentRoom;
-  if (raw.mode === "edit" || raw.mode === "play") fresh.mode = raw.mode;
-  if (typeof raw.muted === "boolean") fresh.muted = raw.muted;
-  return fresh;
+  return clean;
 }
 
-export function cameraForRoom(data, roomId, viewW, viewH) {
-  const room = roomById(data, roomId);
-  if (!room || viewW <= 0 || viewH <= 0) return { x: 0, y: 0, scale: 1 };
-  const pad = 8;
-  const scale = Math.min((viewW - pad * 2) / room.rect.w, (viewH - pad * 2) / room.rect.h);
-  const cx = room.rect.x + room.rect.w / 2;
-  const cy = room.rect.y + room.rect.h / 2;
-  return {
-    scale,
-    x: viewW / 2 - cx * scale,
-    y: viewH / 2 - cy * scale
+export function loadHouse(data, storage) {
+  if (!storage) return createHouse(data);
+  try {
+    const text = storage.getItem(SAVE_KEY);
+    if (!text) return createHouse(data);
+    return sanitizeHouse(JSON.parse(text), data);
+  } catch {
+    return createHouse(data);
+  }
+}
+
+export function saveHouse(house, storage) {
+  if (!storage) return false;
+  try {
+    storage.setItem(SAVE_KEY, JSON.stringify(house));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+export function roomAtWorldPoint(data, wx, wy) {
+  for (const room of data.rooms) {
+    const r = room.rect;
+    if (wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h) return room;
+  }
+  return null;
+}
+
+export function surfaceAt(room, localX, localY) {
+  if (!room) return null;
+  if (localX < 0 || localX > room.rect.w || localY < 0 || localY > room.rect.h) return null;
+  if (localY < room.surfaces.floor.y) return "wall";
+  return "floor";
+}
+
+export function findItem(house, uid) {
+  for (const [roomId, room] of Object.entries(house.rooms)) {
+    const idx = room.items.findIndex((it) => it.uid === uid);
+    if (idx !== -1) return { roomId, index: idx, item: room.items[idx] };
+  }
+  return null;
+}
+
+export function moveItem(house, data, uid, targetRoomId, localX, localY) {
+  const found = findItem(house, uid);
+  const targetDef = roomById(data, targetRoomId);
+  if (!found || !targetDef) return false;
+
+  const isSticker = found.item.kind === "sticker" || found.item.id === "fairy-lights";
+  const minY = isSticker ? 44 : Math.max(60, targetDef.surfaces.floor.y + 18);
+  const x = clamp(localX, 44, targetDef.rect.w - 44);
+  const y = clamp(localY, minY, targetDef.rect.h - 14);
+
+  if (found.roomId !== targetRoomId) {
+    house.rooms[found.roomId].items.splice(found.index, 1);
+    house.rooms[targetRoomId].items.push(found.item);
+  }
+  found.item.x = Math.round(x);
+  found.item.y = Math.round(y);
+  return true;
+}
+
+export function paintSurface(house, data, roomId, surface, swatchId) {
+  const room = house.rooms[roomId];
+  if (!room) return false;
+  if (surface === "wallpaper") {
+    if (!validSwatch(data, "wallpaper", swatchId)) return false;
+    room.wallpaper = swatchId;
+    return true;
+  }
+  if (surface !== "wall" && surface !== "floor") return false;
+  if (!validSwatch(data, surface, swatchId)) return false;
+  room[surface] = swatchId;
+  if (surface === "wall") room.wallpaper = null;
+  return true;
+}
+
+export function placeDecor(house, data, roomId, decorId, localX, localY) {
+  const roomDef = roomById(data, roomId);
+  const room = house.rooms[roomId];
+  const decorDef = (data.catalog.decor || []).find((d) => d.id === decorId)
+    || (data.catalog.stickers || []).find((s) => s.id === decorId);
+  if (!roomDef || !room || !decorDef) return null;
+  const isSticker = decorDef.kind === "sticker" || decorDef.id === "fairy-lights";
+  const minY = isSticker ? 44 : roomDef.surfaces.floor.y + 20;
+  const item = {
+    uid: "decor:" + decorId + ":" + Date.now().toString(36) + ":" + Math.random().toString(36).slice(2, 6),
+    id: decorId,
+    kind: decorDef.kind || "decor",
+    x: Math.round(clamp(localX, 50, roomDef.rect.w - 50)),
+    y: Math.round(clamp(localY, minY, roomDef.rect.h - 14)),
+    decor: true
   };
+  room.items.push(item);
+  return item;
+}
+
+export function removeItem(house, uid) {
+  const found = findItem(house, uid);
+  if (!found || !found.item.decor) return false;
+  house.rooms[found.roomId].items.splice(found.index, 1);
+  return true;
+}
+
+export function snapshotRoom(house, roomId) {
+  const room = house.rooms[roomId];
+  if (!room) return null;
+  return JSON.parse(JSON.stringify(room));
+}
+
+export function restoreRoomSnapshot(house, roomId, snap) {
+  if (!house.rooms[roomId] || !snap) return false;
+  house.rooms[roomId] = JSON.parse(JSON.stringify(snap));
+  return true;
+}
+
+export function resetRoom(house, data, roomId) {
+  const def = roomById(data, roomId);
+  if (!def || !house.rooms[roomId]) return { ok: false, reason: "no-room" };
+  house.rooms[roomId] = defaultRoomState(def);
+  return { ok: true };
+}
+
+export function cameraForRoom(data, roomId, viewW, viewH, margin = 12) {
+  const def = roomById(data, roomId) || data.rooms[0];
+  const r = def.rect;
+  const availW = Math.max(120, viewW - margin * 2);
+  const availH = Math.max(120, viewH - margin * 2);
+  const scale = Math.min(availW / r.w, availH / r.h);
+  const x = (viewW - r.w * scale) / 2 - r.x * scale;
+  const y = (viewH - r.h * scale) / 2 - r.y * scale;
+  return { x, y, scale };
 }

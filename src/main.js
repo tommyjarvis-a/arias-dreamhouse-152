@@ -1,414 +1,1274 @@
 import {
-  roomById, paintSurface, surfaceAt, placeDecor, resetRoom, resolveDrop,
-  compatibleZones, moveItem, cameraForRoom
+  cameraForRoom,
+  clamp,
+  moveItem,
+  paintSurface,
+  placeDecor,
+  removeItem,
+  resetRoom,
+  restoreRoomSnapshot,
+  roomAtWorldPoint,
+  roomById,
+  snapshotRoom,
+  surfaceAt
 } from "./engine.js";
-import { loadHouse, saveHouse } from "./storage.js";
+import {
+  BABY_NEED_ICONS,
+  DOCTOR_PATIENTS,
+  DOCTOR_TOOLS,
+  PLAYGROUND_EQUIPMENT,
+  SPORTS_GAMES,
+  WINTER_DECORS,
+  addCoffeeTopping,
+  addKenHeart,
+  advanceStorkDelivery,
+  applyDoctorTool,
+  attemptSport,
+  brewCoffee,
+  buyShopItem,
+  completeDoctorCheckup,
+  createCoffeeState,
+  createDoctorState,
+  createFlowerState,
+  createSportsState,
+  deliverBouquet,
+  fulfillBabyNeed,
+  isDecemberHighlight,
+  isItemUnlocked,
+  pickFlowerStem,
+  playOnEquipment,
+  replayStoryline,
+  serveCoffee,
+  toggleWinterDecor,
+  triggerSantaEvent,
+  wrapBouquet
+} from "./features.js";
+import {
+  listDrawings,
+  loadHouseAsync,
+  saveDrawing,
+  saveHouse,
+  saveHouseAsync,
+  setDrawingPlacement
+} from "./storage.js";
 import { AudioManager } from "./audio.js";
-import { itemSvg, furnitureSvg, patternDefs } from "./art.js";
+import { furnitureSvg, itemSvg, patternDefs } from "./art.js";
 
-const VERSION_FALLBACK = "0.1.0-proto";
+const VERSION_FALLBACK = "0.2.0-v1core";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
-  version: "0.1.0-proto",
-  title: "Welcome to Dreamhouse 152!",
+  version: VERSION_FALLBACK,
   items: [
-    { icon: "🏠", text: "Explore the dollhouse" },
-    { icon: "🧁", text: "Drag toys and friends" },
-    { icon: "🖌️", text: "Paint the rooms" },
-    { icon: "✨", text: "Tidy up with one tap" }
+    { icon: "🏡" },
+    { icon: "☕" },
+    { icon: "💐" },
+    { icon: "🩺" },
+    { icon: "🏀" },
+    { icon: "❄️" },
+    { icon: "🛝" },
+    { icon: "🎨" },
+    { icon: "💖" }
   ]
 };
+
+const EASEL_COLORS = [
+  "#FF5CA8", "#5CD4E8", "#7CE0B8", "#FFD55E",
+  "#C5A3FF", "#D9A46E", "#3B2840", "#FFF8F0", "#FF8A75"
+];
 
 const state = {
   data: null,
   house: null,
   version: VERSION_FALLBACK,
-  swCache: "dreamhouse152-v0.1.0",
-  swPackCache: null,
-  swStatus: "pending",
-  drag: null,
   camera: { x: 0, y: 0, scale: 1 },
-  pan: null
+  anim: null,
+  drag: null,
+  editTab: "paint",
+  eraserActive: false,
+  undoStack: [],
+  resetArmedUntil: 0,
+  swCache: null,
+  swPackCache: null,
+  swStatus: "unsupported",
+  saveTimer: null,
+  coffee: createCoffeeState(0),
+  flower: createFlowerState(0),
+  doctor: createDoctorState("maya"),
+  sports: createSportsState("basketball"),
+  drawingsCache: [], // [{ id, dataUrl, placement }]
+  selectedGalleryFrame: null,
+  easel: {
+    color: "#FF5CA8",
+    size: 12,
+    stamp: null,
+    drawing: false,
+    pointerId: null,
+    strokes: [],
+    clearArmedUntil: 0
+  }
 };
 
-const audio = new AudioManager();
+const audio = new AudioManager({
+  persistMute(m) {
+    if (state.house) {
+      state.house.muted = Boolean(m);
+      if (state.house.settings) state.house.settings.audio = !m;
+      persist();
+    }
+  }
+});
 
-const $ = (sel, root = document) => root.querySelector(sel);
+const $ = (sel) => document.querySelector(sel);
 
 function el(name, attrs = {}, parent) {
   const node = document.createElementNS(SVG_NS, name);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
   if (parent) parent.appendChild(node);
   return node;
 }
 
+// ---------------------------------------------------------------- Boot & Persistence
 async function boot() {
-  const [roomsRes, versionRes] = await Promise.all([
+  const [roomsRes, verRes] = await Promise.all([
     fetch("src/data/rooms.json"),
     fetch("version.json").catch(() => null)
   ]);
   state.data = await roomsRes.json();
-  if (versionRes && versionRes.ok) {
-    const v = await versionRes.json();
-    if (v && v.version) state.version = v.version;
+  if (verRes && verRes.ok) {
+    try {
+      const v = await verRes.json();
+      if (v && v.version) state.version = v.version;
+    } catch {}
   }
-  state.house = loadHouse(state.data);
-  audio.setMuted(state.house.muted);
-  audio.bindUnlock(window);
-  audio.loadManifest();
-
   $("#app-version").textContent = state.version;
-  buildSwatches();
-  buildMap();
+
+  state.house = await loadHouseAsync(state.data);
+  audio.setMuted(Boolean(state.house.muted));
+  audio.bindUnlock();
+  audio.loadManifest().catch(() => null);
+
+  await loadGalleryDrawings();
   renderWorld();
+  buildEditTray();
+  buildMap();
+  buildEaselColors();
   bindUi();
+  setMode(state.house.mode || "play", false);
+  updateHud();
   layout();
   goToRoom(state.house.currentRoom, false);
-  setMode(state.house.mode === "edit" ? "edit" : "play", false);
-  updateMuteButton();
+  renderStationDock();
   maybeShowWhatsNew();
   registerSw();
   exposeDebug();
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPersist();
+  });
 }
 
+function persist() {
+  if (!state.house) return;
+  saveHouse(state.house);
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => {
+    saveHouseAsync(state.house).catch(() => null);
+  }, 250);
+}
+
+function flushPersist() {
+  if (!state.house) return;
+  clearTimeout(state.saveTimer);
+  saveHouse(state.house);
+  saveHouseAsync(state.house).catch(() => null);
+}
+
+// ---------------------------------------------------------------- Service Worker
 function askCacheInfo(worker) {
   return new Promise((resolve) => {
-    if (!worker || typeof MessageChannel === "undefined") { resolve(null); return; }
     const ch = new MessageChannel();
-    const timer = setTimeout(() => resolve(null), 2000);
-    ch.port1.onmessage = (ev) => { clearTimeout(timer); resolve(ev.data || null); };
-    try { worker.postMessage({ type: "GET_CACHE_INFO" }, [ch.port2]); } catch { clearTimeout(timer); resolve(null); }
+    const timer = setTimeout(() => resolve(null), 1500);
+    ch.port1.onmessage = (e) => { clearTimeout(timer); resolve(e.data || null); };
+    try { worker.postMessage({ type: "GET_CACHE_INFO" }, [ch.port2]); }
+    catch { clearTimeout(timer); resolve(null); }
   });
 }
 
 async function refreshSwCache() {
+  if (!("serviceWorker" in navigator)) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
-    const worker = navigator.serviceWorker.controller || (reg && reg.active);
+    const worker = navigator.serviceWorker.controller || (reg && (reg.active || reg.waiting || reg.installing));
+    if (!worker) return;
     const info = await askCacheInfo(worker);
     if (info && info.shell) {
       state.swCache = info.shell;
       state.swPackCache = info.packs || null;
-      state.swStatus = info.active ? "active" : "installed";
-    } else if (worker) {
-      state.swStatus = "registered";
+      state.swStatus = navigator.serviceWorker.controller ? "controlled" : "registered";
     }
-  } catch { /* debug only */ }
+  } catch {}
 }
 
 function registerSw() {
-  if (!("serviceWorker" in navigator)) { state.swStatus = "unsupported"; return; }
-  navigator.serviceWorker.register("sw.js").then(async (reg) => {
-    const sw = reg.active || reg.waiting || reg.installing;
-    if (sw) { state.swCache = "dreamhouse152-shell-v" + state.version; state.swStatus = "registered"; }
-    try { await navigator.serviceWorker.ready; } catch {}
-    await refreshSwCache();
-  }).catch(() => { state.swStatus = "failed"; });
-  navigator.serviceWorker.addEventListener("controllerchange", () => { refreshSwCache(); });
+  if (!("serviceWorker" in navigator)) return;
+  state.swStatus = "registering";
+  navigator.serviceWorker.register("./sw.js").then(() => {
+    state.swStatus = navigator.serviceWorker.controller ? "controlled" : "registered";
+    refreshSwCache();
+  }).catch(() => { state.swStatus = "error"; });
+  navigator.serviceWorker.addEventListener("controllerchange", () => refreshSwCache());
 }
 
-function persist() {
-  saveHouse(state.house);
-}
-
+// ---------------------------------------------------------------- Helpers
 function currentDef() {
-  return roomById(state.data, state.house.currentRoom);
+  return roomById(state.data, state.house.currentRoom) || state.data.rooms[0];
 }
 
 function swatchById(id) {
-  return [...state.data.swatches.walls, ...state.data.swatches.floors].find((s) => s.id === id);
+  const sw = state.data.swatches;
+  return (sw.walls || []).find((s) => s.id === id)
+    || (sw.wallpapers || []).find((s) => s.id === id)
+    || (sw.floors || []).find((s) => s.id === id)
+    || null;
 }
 
+function showCelebration(text, ms = 2200) {
+  const b = $("#celebration-banner");
+  b.textContent = text;
+  b.hidden = false;
+  clearTimeout(b._timer);
+  b._timer = setTimeout(() => { b.hidden = true; }, ms);
+}
+
+function updateHud() {
+  const bal = (state.house.cash && state.house.cash.balance) || 0;
+  $("#cash-balance").textContent = String(bal);
+  const shopBal = $("#shop-cash-display");
+  if (shopBal) shopBal.textContent = String(bal);
+  updateElevator();
+  updateEdgeArrows();
+  updateParentLabels();
+}
+
+// ---------------------------------------------------------------- Gallery (IndexedDB Blobs)
+function blobToDataUrl(blob) {
+  return new Promise((resolve) => {
+    if (!blob) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function loadGalleryDrawings() {
+  try {
+    const list = await listDrawings();
+    const out = [];
+    for (const rec of list) {
+      const dataUrl = await blobToDataUrl(rec.blob);
+      out.push({ id: rec.id, dataUrl, placement: rec.placement || { roomId: "art_room", frameId: null }, createdAt: rec.createdAt || 0 });
+    }
+    state.drawingsCache = out;
+    syncDrawingsMetaToHouse();
+  } catch {
+    state.drawingsCache = [];
+  }
+}
+
+function syncDrawingsMetaToHouse() {
+  if (!state.house) return;
+  state.house.drawings = state.drawingsCache.map((d) => ({
+    id: d.id,
+    createdAt: d.createdAt || Date.now(),
+    placement: d.placement || { roomId: "art_room", frameId: null }
+  }));
+}
+
+function placedDrawingsMap() {
+  const map = {};
+  for (const d of state.drawingsCache) {
+    if (d.placement && d.placement.roomId === "art_room" && d.placement.frameId) {
+      map[d.placement.frameId] = d;
+    }
+  }
+  return map;
+}
+
+// ---------------------------------------------------------------- SVG World Rendering (L0-L3)
 function renderWorld() {
-  const svg = $("#world");
-  svg.innerHTML = "";
-  const defs = el("defs", {}, svg);
-  defs.innerHTML = patternDefs() + `
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#D8F4FA"/>
-      <stop offset="0.55" stop-color="#5CD4E8"/>
-      <stop offset="1" stop-color="#FFD6EA"/>
-    </linearGradient>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#3B2840" flood-opacity="0.25"/>
-    </filter>
-  `;
-  const l0 = el("g", { id: "layer-L0", "data-layer": "L0", "data-layer-name": "SKY", class: "layer-L0" }, svg);
-  const sky = el("rect", { x: -2400, y: -2400, width: 7000, height: 7000, fill: "url(#sky)" }, l0);
-  sky.setAttribute("class", "sky");
-  el("circle", { cx: 180, cy: 40, r: 70, fill: "#FFD55E", opacity: "0.55" }, l0);
-  el("ellipse", { cx: 80, cy: 120, r: 46, rx: 70, ry: 28, fill: "#FFF8F0", opacity: "0.75" }, l0);
-  el("ellipse", { cx: 1900, cy: 90, rx: 80, ry: 26, fill: "#FFF8F0", opacity: "0.7" }, l0);
-  el("rect", { x: -2400, y: 1680, width: 7000, height: 2600, fill: "#5CD4E8", opacity: "0.35" }, l0);
-
-  const house = el("g", { id: "layer-L1-shell", "data-layer": "L1", "data-layer-name": "SHELL" }, svg);
-  // outer cream frame
-  el("rect", { x: 0, y: 0, width: 2120, height: 1880, rx: 48, fill: "#FFF8F0", stroke: "#EFE2D2", "stroke-width": 10 }, house);
-
-  // elevator shaft
-  const elev = el("g", { id: "elevator-art", "pointer-events": "none" }, house);
-  el("rect", { x: 16, y: 24, width: 128, height: 1832, rx: 36, fill: "#FFD6EA" }, elev);
-  el("rect", { x: 36, y: 70, width: 88, height: 1680, rx: 28, fill: "#FF8AC4", stroke: "#FF5CA8", "stroke-width": 6 }, elev);
-  for (let i = 0; i < 22; i++) {
-    el("circle", { cx: 52 + (i % 3) * 26, cy: 110 + i * 74, r: 4.5, fill: "#FFD55E", opacity: "0.95" }, elev);
+  const svg = $("#scene");
+  const world = $("#world");
+  world.innerHTML = "";
+  let defs = svg.querySelector("defs");
+  if (!defs) {
+    defs = el("defs");
+    svg.insertBefore(defs, world);
   }
+  defs.innerHTML = patternDefs();
 
-  const roomsLayer = el("g", { id: "rooms-layer" }, svg);
-  for (const room of state.data.rooms) drawRoom(roomsLayer, room);
+  // L0: Coastal backdrop
+  const l0 = el("g", { id: "layer-l0" }, world);
+  el("rect", { x: -400, y: -300, width: state.data.world.width + 800, height: state.data.world.height + 600, fill: "#D8F4FA" }, l0);
 
-  // floor slabs
-  for (const y of [620, 1240, 1880]) {
-    el("rect", { x: 150, y: y - 16, width: 1970, height: 22, rx: 6, fill: "#D9A46E" }, svg);
+  // L1-L3 per room
+  const roomsGroup = el("g", { id: "layer-rooms" }, world);
+  for (const room of state.data.rooms) {
+    drawRoom(roomsGroup, room);
   }
-
-  state.fx = el("g", { id: "fx-layer", "data-layer": "L3", "pointer-events": "none" }, svg);
 }
 
 function drawRoom(parent, room) {
+  const rs = state.house.rooms[room.id];
   const g = el("g", {
-    class: "room",
-    "data-room": room.id,
-    transform: `translate(${room.rect.x} ${room.rect.y})`
+    class: "room-group",
+    "data-room-id": room.id,
+    "data-testid": "room-" + room.id,
+    transform: `translate(${room.rect.x}, ${room.rect.y})`
   }, parent);
-  const saved = state.house.rooms[room.id];
 
-  const wall = swatchById(saved.wall) || state.data.swatches.walls[0];
-  const floor = swatchById(saved.floor) || state.data.swatches.floors[0];
-  const ws = room.surfaces.wall;
-  const fs = room.surfaces.floor;
+  const wallSw = swatchById(rs.wallpaper || rs.wall) || { color: "#FFF8F0", pattern: "plain" };
+  const floorSw = swatchById(rs.floor) || { color: "#D9A46E", pattern: "planks" };
 
-  const l1 = el("g", { class: "layer-L1", "data-layer": "L1", "data-layer-name": "SHELL" }, g);
-  const wallRect = el("rect", {
-    class: "surface wall",
-    "data-surface": "wall",
-    "data-room": room.id,
-    x: ws.x, y: ws.y, width: ws.w, height: ws.h,
-    fill: wall.color
-  }, l1);
-  if (wall.pattern && wall.pattern !== "plain") {
-    el("rect", {
-      class: "surface-pattern",
-      "pointer-events": "none",
-      x: ws.x, y: ws.y, width: ws.w, height: ws.h,
-      fill: `url(#pat-${wall.pattern})`
-    }, l1);
+  // L1: Room Shell (wall + wallpaper pattern + floor + trim)
+  el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: wallSw.color, class: "surface-wall" }, g);
+  if (wallSw.pattern && wallSw.pattern !== "plain") {
+    el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: `url(#pat-${wallSw.pattern})`, "pointer-events": "none" }, g);
   }
-  const floorRect = el("rect", {
-    class: "surface floor",
-    "data-surface": "floor",
-    "data-room": room.id,
-    x: fs.x, y: fs.y, width: fs.w, height: fs.h,
-    fill: floor.color
-  }, l1);
-  if (floor.pattern && floor.pattern !== "plain") {
-    el("rect", {
-      class: "surface-pattern",
-      "pointer-events": "none",
-      x: fs.x, y: fs.y, width: fs.w, height: fs.h,
-      fill: `url(#pat-${floor.pattern})`
-    }, l1);
+  el("rect", { x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h, fill: floorSw.color, class: "surface-floor" }, g);
+  if (floorSw.pattern && floorSw.pattern !== "plain") {
+    el("rect", { x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h, fill: `url(#pat-${floorSw.pattern})`, "pointer-events": "none" }, g);
   }
-  wallRect.dataset.surface = "wall";
-  floorRect.dataset.surface = "floor";
+  // Baseboard & dollhouse frame
+  el("rect", { x: 0, y: room.surfaces.floor.y - 8, width: room.rect.w, height: 14, fill: "#FFF8F0", opacity: 0.9 }, g);
+  el("rect", { x: 0, y: 0, width: room.rect.w, height: room.rect.h, fill: "none", stroke: "#FF5CA8", "stroke-width": 10 }, g);
 
-  // window hint
-  el("rect", {
-    x: room.rect.w - 210, y: 48, width: 140, height: 150, rx: 70,
-    fill: "#D8F4FA", stroke: "#FFF8F0", "stroke-width": 10, "pointer-events": "none"
-  }, l1);
+  // L2: Modular Furniture & Interactive Stations
+  const furn = el("g", { class: "layer-l2" }, g);
+  furn.innerHTML = furnitureSvg(room.id, {
+    galleryFrames: room.galleryFrames || [],
+    placedDrawings: room.id === "art_room" ? placedDrawingsMap() : null,
+    winterDecorations: state.house.winter ? state.house.winter.decorations : ["christmas_tree"],
+    santaActive: Boolean(state.house.winter && state.house.winter.santaActive)
+  });
 
-  const furn = el("g", { class: "furniture layer-L2", "data-layer": "L2", "data-layer-name": "MID", "pointer-events": "none" }, g);
-  furn.innerHTML = furnitureSvg(room.id);
+  // L3: Characters, Pets, Baby, Props, Decor, Stickers
+  const itemsG = el("g", { class: "layer-l3" }, g);
+  const sorted = [...rs.items].sort((a, b) => a.y - b.y);
+  for (const item of sorted) drawItem(itemsG, room, item);
 
-  const play = el("g", { class: "layer-L3", "data-layer": "L3", "data-layer-name": "PLAY" }, g);
-  const zones = el("g", { class: "zones", "pointer-events": "none" }, play);
-  for (const z of room.zones) {
-    el("circle", {
-      class: "zone-cue",
-      "data-zone": z.id,
-      cx: z.x, cy: z.y, r: Math.min(54, z.r * 0.35),
-      fill: "none", stroke: "#FF5CA8", "stroke-width": 6, opacity: "0"
-    }, zones);
+  // Bind gallery frame click-to-rearrange in Art Room
+  if (room.id === "art_room") {
+    g.querySelectorAll(".gallery-frame").forEach((fg) => {
+      fg.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onGalleryFrameTap(fg.dataset.frameId);
+      });
+    });
   }
 
-  const items = el("g", { class: "items" }, play);
-  const sorted = [...saved.items].sort((a, b) => a.y - b.y);
-  for (const item of sorted) drawItem(items, room, item);
-
-  // room name plaque is visual only, no required reading; icon badge
-  const badge = el("g", { transform: "translate(28 28)", "pointer-events": "none" }, play);
-  el("circle", { cx: 26, cy: 26, r: 26, fill: "#FFF8F1", stroke: "#F2A9C0", "stroke-width": 3 }, badge);
-  const icon = el("text", { x: 26, y: 35, "text-anchor": "middle", "font-size": "26" }, badge);
-  icon.textContent = roomIcon(room.icon);
-}
-
-function roomIcon(icon) {
-  return { pool: "🏊", bed: "🛏️", salon: "💇", music: "🎵", cake: "🧁" }[icon] || "⭐";
+  // Bind interactive station taps inside SVG
+  g.querySelectorAll(".station-hit").forEach((sg) => {
+    sg.addEventListener("click", (e) => {
+      if (state.house.mode === "edit") return;
+      e.stopPropagation();
+      onStationTap(room.id, sg.dataset.station);
+    });
+  });
 }
 
 function drawItem(parent, room, item) {
   const g = el("g", {
-    class: "item",
-    "data-testid": "item-" + item.id,
+    class: "item-group",
     "data-uid": item.uid,
-    "data-room": room.id,
-    "data-item": item.id,
-    transform: `translate(${item.x} ${item.y})`
+    "data-item-id": item.id,
+    "data-testid": "item-" + item.id,
+    transform: `translate(${item.x}, ${item.y})`
   }, parent);
-  el("ellipse", { class: "lift-shadow", cx: 0, cy: 2, rx: 36, ry: 8, fill: "#3B2840", opacity: "0" }, g);
-  const art = el("g", { class: "item-art" }, g);
-  art.innerHTML = itemSvg(item.id);
-  // generous invisible hit target
-  el("rect", {
-    class: "hit",
-    x: -48, y: -190, width: 96, height: 210,
-    fill: "transparent"
-  }, g);
-  el("circle", {
-    class: "idle-cue",
-    cx: 0, cy: -70, r: 46,
-    fill: "none", stroke: "#FF5CA8", "stroke-width": 5, opacity: "0.0"
-  }, g);
+
+  const opts = {};
+  if (item.id === "aria") {
+    opts.belly = state.house.story && (state.house.story.stage === "belly" || state.house.story.stage === "stork");
+    opts.tiara = isItemUnlocked(state.house, "shop_acc_tiara") && state.house.owned.includes("shop_acc_tiara");
+    if (state.house.owned.includes("shop_outfit_rainbow_dress")) opts.outfit = "shop_outfit_rainbow_dress";
+    else if (state.house.owned.includes("shop_outfit_star_pajamas")) opts.outfit = "shop_outfit_star_pajamas";
+  }
+  g.innerHTML = itemSvg(item.id, opts);
+
+  // Baby care picture bubble above Baby
+  if (item.id === "baby" && state.house.story && state.house.story.baby && state.house.story.baby.present) {
+    const need = state.house.story.baby.need || "none";
+    if (need !== "none") {
+      const bub = el("g", { transform: "translate(0, -118)" }, g);
+      el("circle", { cx: 0, cy: 0, r: 26, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 3.5 }, bub);
+      const t = el("text", { x: 0, y: 9, "text-anchor": "middle", "font-size": 26 }, bub);
+      t.textContent = BABY_NEED_ICONS[need] || "💖";
+    }
+  }
 }
 
 function refreshRoom(roomId) {
-  const layer = $("#rooms-layer");
-  const old = layer.querySelector(`.room[data-room="${roomId}"]`);
-  const room = roomById(state.data, roomId);
-  const nextParent = document.createElementNS(SVG_NS, "g");
-  drawRoom(nextParent, room);
-  const fresh = nextParent.firstChild;
-  if (old) old.replaceWith(fresh);
-  else layer.appendChild(fresh);
+  const parent = $("#layer-rooms");
+  if (!parent) return;
+  const old = parent.querySelector(`[data-room-id="${roomId}"]`);
+  const def = roomById(state.data, roomId);
+  if (!def) return;
+  if (old) old.remove();
+  drawRoom(parent, def);
 }
 
+function burst(room, lx, ly, emoji = "✨") {
+  const g = $( `[data-room-id="${room.id}"]` );
+  if (!g) return;
+  const t = el("text", { x: lx, y: ly - 20, "text-anchor": "middle", "font-size": 40, "pointer-events": "none" }, g);
+  t.textContent = emoji;
+  setTimeout(() => t.remove(), 650);
+}
+
+// ---------------------------------------------------------------- Camera & Navigation
 function railWidth() {
-  const rail = $("#elevator-shaft");
-  return rail ? rail.getBoundingClientRect().width + 8 : 0;
+  return window.innerWidth <= 600 ? 64 : 80;
 }
 
 function framedCamera(roomId, rect) {
   const rail = railWidth();
-  const cam = cameraForRoom(state.data, roomId, Math.max(120, rect.width - rail), rect.height);
+  const cam = cameraForRoom(state.data, roomId, Math.max(160, rect.width - rail), Math.max(160, rect.height - 76), 10);
   cam.x += rail;
   return cam;
 }
 
 function layout() {
   const stage = $("#stage");
+  if (!stage || !state.house) return;
   const rect = stage.getBoundingClientRect();
-  const vv = window.visualViewport;
   state.camera = framedCamera(state.house.currentRoom, rect);
   applyCamera();
-  void vv;
 }
 
 function applyCamera() {
-  const world = $("#world");
   const c = state.camera;
-  world.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${c.scale})`);
+  const world = $("#world");
+  if (world) world.setAttribute("transform", `translate(${c.x.toFixed(1)}, ${c.y.toFixed(1)}) scale(${c.scale.toFixed(4)})`);
 }
 
 function goToRoom(roomId, animate = true) {
-  if (!state.house.rooms[roomId]) return;
-  state.house.currentRoom = roomId;
+  const def = roomById(state.data, roomId);
+  if (!def) return;
+  state.house.currentRoom = def.id;
   persist();
-  const stage = $("#stage");
-  const rect = stage.getBoundingClientRect();
-  const target = framedCamera(roomId, rect);
-  if (!animate) {
-    state.camera = target;
-    applyCamera();
-  } else {
-    animateCamera(target);
-  }
-  audio.crossfadeTo("bgm." + roomId);
+  const rect = $("#stage").getBoundingClientRect();
+  const target = framedCamera(def.id, rect);
+  if (animate) animateCamera(target);
+  else { state.camera = target; applyCamera(); }
+  audio.setRoomBgm(def.id, 400).catch(() => null);
+  updateHud();
+  renderStationDock();
   highlightMap();
-  updateElevator();
 }
 
 function animateCamera(target) {
+  if (state.anim) cancelAnimationFrame(state.anim);
   const start = { ...state.camera };
   const t0 = performance.now();
-  const dur = 420;
+  const dur = 240;
   function step(now) {
-    const t = Math.min(1, (now - t0) / dur);
-    const e = 1 - Math.pow(1 - t, 3);
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 3);
     state.camera = {
       x: start.x + (target.x - start.x) * e,
       y: start.y + (target.y - start.y) * e,
       scale: start.scale + (target.scale - start.scale) * e
     };
     applyCamera();
-    if (t < 1) requestAnimationFrame(step);
+    if (p < 1) state.anim = requestAnimationFrame(step);
+    else state.anim = null;
   }
-  requestAnimationFrame(step);
+  state.anim = requestAnimationFrame(step);
 }
 
-function setMode(mode, sound = true) {
-  state.house.mode = mode;
-  document.body.dataset.mode = mode;
-  $("#edit-drawer").hidden = mode !== "edit";
-  $("#edit-mode-toggle").setAttribute("aria-pressed", mode === "edit" ? "true" : "false");
-  $("#edit-mode-toggle").classList.toggle("active", mode === "edit");
-  persist();
-  if (sound) audio.play("ui.tap");
-  layout();
+function roomsOnFloor(floor) {
+  return state.data.rooms.filter((r) => r.floor === floor);
 }
 
-function buildSwatches() {
-  const walls = $("#wall-swatches");
-  const floors = $("#floor-swatches");
-  const decor = $("#decor-swatches");
-  walls.innerHTML = "";
-  floors.innerHTML = "";
-  decor.innerHTML = "";
-  for (const s of state.data.swatches.walls) walls.appendChild(swatchButton(s, "wall"));
-  for (const s of state.data.swatches.floors) floors.appendChild(swatchButton(s, "floor"));
-  for (const id of Object.keys(state.data.catalog.decor)) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "swatch decor-swatch";
-    b.dataset.testid = "swatch-" + id;
-    b.setAttribute("data-testid", "swatch-" + id);
-    b.dataset.decor = id;
-    b.setAttribute("aria-label", id);
-    b.innerHTML = `<svg viewBox="-70 -180 140 200" aria-hidden="true">${itemSvg(id)}</svg>`;
-    decor.appendChild(b);
+function jumpFloor(floor) {
+  const rooms = roomsOnFloor(floor);
+  if (!rooms.length) return;
+  goToRoom(rooms[0].id, true);
+  audio.play("ui.tap");
+}
+
+function panFloor(delta) {
+  const def = currentDef();
+  const list = roomsOnFloor(def.floor);
+  const idx = list.findIndex((r) => r.id === def.id);
+  const next = list[idx + delta];
+  if (next) {
+    goToRoom(next.id, true);
+    audio.play("ui.tap");
   }
 }
 
-function swatchButton(s, surface) {
+function updateElevator() {
+  const floor = currentDef().floor;
+  document.querySelectorAll("[data-floor]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.floor === floor);
+  });
+}
+
+function updateEdgeArrows() {
+  const def = currentDef();
+  const list = roomsOnFloor(def.floor);
+  const idx = list.findIndex((r) => r.id === def.id);
+  $("#pan-left").hidden = idx <= 0;
+  $("#pan-right").hidden = idx < 0 || idx >= list.length - 1;
+}
+
+// ---------------------------------------------------------------- Station Interactions (All 9 Features)
+function onStationTap(roomId, station) {
+  audio.play("ui.tap");
+  if (station === "shop_shelf") { openShop(); return; }
+  if (station === "outdoor_door") { goToRoom("playground", true); return; }
+  if (station === "easel") { openEasel(); return; }
+  if (station === "keurig") {
+    brewCoffee(state.coffee);
+    showCelebration("☕✨");
+    renderStationDock();
+    return;
+  }
+  if (station === "date_table") {
+    state.coffee.isKenDate = true;
+    showCelebration("💖☕");
+    renderStationDock();
+    return;
+  }
+  if (station === "flower_buckets") {
+    pickFlowerStem(state.flower, "pink");
+    renderStationDock();
+    return;
+  }
+  if (station === "wrapping_table") {
+    wrapBouquet(state.flower);
+    renderStationDock();
+    return;
+  }
+  if (station === "tree_spot") {
+    toggleWinterDecor(state.house, "lights");
+    persist();
+    refreshRoom("winter_room");
+    renderStationDock();
+    return;
+  }
+  if (station === "snowman_spot") {
+    toggleWinterDecor(state.house, "snowball_bottom");
+    toggleWinterDecor(state.house, "snowball_middle");
+    persist();
+    refreshRoom("winter_room");
+    renderStationDock();
+    return;
+  }
+  if (station === "slide" || station === "swings" || station === "sandbox" || station === "seesaw") {
+    const res = playOnEquipment(station, "aria");
+    showCelebration(res.emoji + " 🎉");
+    return;
+  }
+  if (station === "basketball" || station === "soccer" || station === "baseball") {
+    openSports(station);
+  }
+}
+
+function renderStationDock() {
+  const dock = $("#station-dock");
+  dock.innerHTML = "";
+  if (state.house.mode === "edit") return;
+
+  const rid = state.house.currentRoom;
+  if (rid === "living_room") renderLivingDock(dock);
+  else if (rid === "bedroom") renderBedroomDock(dock);
+  else if (rid === "coffee_shop") renderCoffeeDock(dock);
+  else if (rid === "flower_shop") renderFlowerDock(dock);
+  else if (rid === "doctors_office") renderDoctorDock(dock);
+  else if (rid === "art_room") renderArtDock(dock);
+  else if (rid === "winter_room") renderWinterDock(dock);
+  else if (rid === "playground") renderPlaygroundDock(dock);
+  else if (rid === "sports_zone") renderSportsDock(dock);
+}
+
+function btn(text, testid, onClick, cls = "") {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = "swatch";
-  b.setAttribute("data-testid", "swatch-" + s.id);
-  b.dataset.swatch = s.id;
-  b.dataset.surface = surface;
-  b.style.background = s.color;
-  b.setAttribute("aria-label", s.id);
+  b.className = "kid-btn " + cls;
+  b.setAttribute("data-testid", testid);
+  b.textContent = text;
+  b.addEventListener("click", () => {
+    audio.play("ui.tap");
+    onClick();
+  });
   return b;
 }
 
+function renderLivingDock(dock) {
+  const st = state.house.story;
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "ken-dock");
+
+  const hearts = document.createElement("span");
+  hearts.className = "heart-row";
+  hearts.setAttribute("data-testid", "ken-hearts");
+  hearts.textContent = "❤️".repeat(st.hearts) + "🤍".repeat(Math.max(0, 5 - st.hearts));
+  pill.appendChild(hearts);
+
+  if (st.stage === "friendship") {
+    pill.appendChild(btn("💃💖", "ken-heart-btn", () => triggerKenHeart("dance")));
+    if (isItemUnlocked(state.house, "shop_gift_for_ken")) {
+      pill.appendChild(btn("🎁💖", "ken-gift-btn", () => triggerKenHeart("give_gift")));
+    }
+  } else if (st.stage === "belly") {
+    pill.appendChild(btn("🕊️👶", "stork-deliver-btn", () => runStorkSequence()));
+  } else if (st.stage === "stork") {
+    pill.appendChild(btn("👶✨", "stork-deliver-btn", () => runStorkSequence()));
+  } else {
+    pill.appendChild(btn("👶🛏️", "visit-baby-btn", () => goToRoom("bedroom", true)));
+  }
+
+  dock.appendChild(pill);
+  dock.appendChild(btn("🛍️", "open-shop-btn", openShop));
+  dock.appendChild(btn("🌳", "outdoor-door-btn", () => goToRoom("playground", true)));
+}
+
+function triggerKenHeart(momentId) {
+  const res = addKenHeart(state.house, momentId);
+  persist();
+  refreshRoom(state.house.currentRoom);
+  audio.play("sparkle.cue");
+  if (res.triggeredBelly) {
+    showCelebration("💖💖💖💖💖 ✨🤰✨", 3000);
+    setTimeout(() => {
+      if (state.house.story.stage === "belly") {
+        advanceStorkDelivery(state.house); // belly -> stork
+        persist();
+        refreshRoom(state.house.currentRoom);
+        renderStationDock();
+      }
+    }, 1200);
+  } else {
+    showCelebration("💖 +" + res.hearts + "/5");
+  }
+  renderStationDock();
+}
+
+function runStorkSequence() {
+  if (state.house.story.stage === "belly") advanceStorkDelivery(state.house);
+  const res = advanceStorkDelivery(state.house);
+  persist();
+  refreshRoom("living_room");
+  refreshRoom("bedroom");
+  audio.play("sparkle.cue");
+  if (res.delivered) {
+    showCelebration("🕊️✨👶🛏️", 2800);
+    goToRoom("bedroom", true);
+  }
+  renderStationDock();
+}
+
+function renderBedroomDock(dock) {
+  const baby = state.house.story && state.house.story.baby;
+  if (!baby || !baby.present) {
+    const pill = document.createElement("div");
+    pill.className = "station-pill";
+    pill.appendChild(btn("💖➡️", "goto-living-story", () => goToRoom("living_room", true)));
+    dock.appendChild(pill);
+    return;
+  }
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "baby-care-dock");
+
+  const needBubble = document.createElement("span");
+  needBubble.className = "order-bubble";
+  needBubble.setAttribute("data-testid", "baby-need-bubble");
+  needBubble.textContent = "👶 " + (BABY_NEED_ICONS[baby.need] || "😊");
+  pill.appendChild(needBubble);
+
+  pill.appendChild(btn("🍼", "baby-care-bottle", () => handleBabyCare("bottle")));
+  pill.appendChild(btn("🧷", "baby-care-diaper", () => handleBabyCare("diaper")));
+  pill.appendChild(btn("🌙", "baby-care-crib", () => handleBabyCare("crib")));
+  pill.appendChild(btn("🩺", "baby-care-checkup", () => {
+    state.doctor = createDoctorState("baby");
+    goToRoom("doctors_office", true);
+  }));
+  dock.appendChild(pill);
+}
+
+function handleBabyCare(action) {
+  const res = fulfillBabyNeed(state.house, action);
+  persist();
+  refreshRoom("bedroom");
+  updateHud();
+  if (res.ok) {
+    audio.play("sparkle.cue");
+    showCelebration("👶💖✨");
+  } else {
+    showCelebration("👶 " + (BABY_NEED_ICONS[res.need] || "😊"));
+  }
+  renderStationDock();
+}
+
+function renderCoffeeDock(dock) {
+  const c = state.coffee;
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "coffee-dock");
+
+  const order = document.createElement("span");
+  order.className = "order-bubble";
+  order.setAttribute("data-testid", "coffee-order");
+  order.textContent = (c.isKenDate ? "💖 " : "🙂 ") + c.order.icon;
+  pill.appendChild(order);
+
+  const cupStatus = c.stage === "idle" ? "☕⚡" : c.stage === "brewed" || c.stage === "topping" ? "☕✅" : "☕";
+  pill.appendChild(btn(cupStatus, "coffee-brew", () => {
+    brewCoffee(c);
+    audio.play("bake.ding");
+    showCelebration("☕✨");
+    renderStationDock();
+  }, c.stage !== "idle" ? "active" : ""));
+
+  pill.appendChild(btn("🥛", "coffee-cream", () => {
+    if (c.stage === "idle") brewCoffee(c);
+    addCoffeeTopping(c, "cream");
+    renderStationDock();
+  }, c.toppings.includes("cream") ? "active" : ""));
+
+  pill.appendChild(btn("🍬", "coffee-sugar", () => {
+    if (c.stage === "idle") brewCoffee(c);
+    addCoffeeTopping(c, "sugar");
+    renderStationDock();
+  }, c.toppings.includes("sugar") ? "active" : ""));
+
+  pill.appendChild(btn("🍦", "coffee-whipped", () => {
+    if (c.stage === "idle") brewCoffee(c);
+    addCoffeeTopping(c, "whipped");
+    renderStationDock();
+  }, c.toppings.includes("whipped") ? "active" : ""));
+
+  pill.appendChild(btn("💖☕", "coffee-ken-date", () => {
+    c.isKenDate = !c.isKenDate;
+    renderStationDock();
+  }, c.isKenDate ? "active" : ""));
+
+  pill.appendChild(btn("🎁🪙", "coffee-serve", () => {
+    if (c.stage === "idle") brewCoffee(c);
+    const res = serveCoffee(state.house, c);
+    if (res.ok) {
+      audio.play("sparkle.cue");
+      showCelebration("🪙 +" + res.reward + (res.kenHeart ? " 💖" : " ✨"));
+      state.coffee = createCoffeeState(c.orderIndex + 1);
+      persist();
+      updateHud();
+      renderStationDock();
+    }
+  }));
+
+  dock.appendChild(pill);
+}
+
+function renderFlowerDock(dock) {
+  const f = state.flower;
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "flower-dock");
+
+  const order = document.createElement("span");
+  order.className = "order-bubble";
+  order.setAttribute("data-testid", "flower-order");
+  const wantIcons = f.order.stems.map((s) => s === "pink" ? "🌷" : s === "yellow" ? "🌻" : "🪻").join("");
+  order.textContent = "🙂 " + wantIcons;
+  pill.appendChild(order);
+
+  pill.appendChild(btn("🌷", "flower-stem-pink", () => { pickFlowerStem(f, "pink"); renderStationDock(); }));
+  pill.appendChild(btn("🌻", "flower-stem-yellow", () => { pickFlowerStem(f, "yellow"); renderStationDock(); }));
+  pill.appendChild(btn("🪻", "flower-stem-lavender", () => { pickFlowerStem(f, "lavender"); renderStationDock(); }));
+  pill.appendChild(btn("🎀", "flower-wrap", () => {
+    if (!f.stems.length) pickFlowerStem(f, "pink");
+    wrapBouquet(f);
+    showCelebration("💐🎀");
+    renderStationDock();
+  }, f.stage === "wrapped" ? "active" : ""));
+
+  pill.appendChild(btn("💐🪙", "flower-deliver", () => {
+    if (!f.stems.length) pickFlowerStem(f, "pink");
+    if (f.stage !== "wrapped") wrapBouquet(f);
+    const res = deliverBouquet(state.house, f, false);
+    if (res.ok) {
+      audio.play("sparkle.cue");
+      showCelebration("💐 🪙 +" + res.reward);
+      state.flower = createFlowerState(f.orderIndex + 1);
+      persist();
+      updateHud();
+      renderStationDock();
+    }
+  }));
+
+  pill.appendChild(btn("💐💖", "flower-ken-gift", () => {
+    if (!f.stems.length) pickFlowerStem(f, "pink");
+    if (f.stage !== "wrapped") wrapBouquet(f);
+    const res = deliverBouquet(state.house, f, true);
+    if (res.ok) {
+      audio.play("sparkle.cue");
+      showCelebration("💐💖 🪙 +" + res.reward);
+      state.flower = createFlowerState(f.orderIndex + 1);
+      persist();
+      updateHud();
+      renderStationDock();
+    }
+  }));
+
+  dock.appendChild(pill);
+}
+
+function renderDoctorDock(dock) {
+  const d = state.doctor;
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "doctor-dock");
+
+  const pat = document.createElement("span");
+  pat.className = "order-bubble";
+  pat.setAttribute("data-testid", "doctor-patient");
+  pat.textContent = (d.patient === "baby" ? "👶" : "🙂") + " " + d.doneTools.length + "/3";
+  pill.appendChild(pat);
+
+  for (const t of DOCTOR_TOOLS) {
+    const done = d.doneTools.includes(t.id);
+    pill.appendChild(btn(t.icon, "doctor-tool-" + t.id, () => {
+      applyDoctorTool(d, t.id);
+      audio.play("ui.tap");
+      renderStationDock();
+    }, done ? "active" : ""));
+  }
+
+  pill.appendChild(btn("⭐🪙", "doctor-complete", () => {
+    if (d.doneTools.length < 3) {
+      for (const t of DOCTOR_TOOLS) applyDoctorTool(d, t.id);
+    }
+    const res = completeDoctorCheckup(state.house, d);
+    if (res.ok) {
+      audio.play("sparkle.cue");
+      showCelebration((res.isBaby ? "👶❤️ " : "⭐ ") + "🪙 +" + res.reward);
+      const nextPat = DOCTOR_PATIENTS[Math.floor(Math.random() * DOCTOR_PATIENTS.length)];
+      state.doctor = createDoctorState(nextPat);
+      persist();
+      updateHud();
+      refreshRoom("bedroom");
+      renderStationDock();
+    }
+  }));
+
+  if (state.house.story && state.house.story.baby && state.house.story.baby.present && d.patient !== "baby") {
+    pill.appendChild(btn("👶🩺", "doctor-baby-btn", () => {
+      state.doctor = createDoctorState("baby");
+      renderStationDock();
+    }));
+  }
+
+  dock.appendChild(pill);
+}
+
+function renderArtDock(dock) {
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "art-dock");
+  pill.appendChild(btn("🎨✏️", "open-easel-btn", openEasel));
+  const count = document.createElement("span");
+  count.className = "order-bubble";
+  count.setAttribute("data-testid", "gallery-count");
+  count.textContent = "🖼️ " + state.drawingsCache.length + "/24";
+  pill.appendChild(count);
+  dock.appendChild(pill);
+}
+
+function renderWinterDock(dock) {
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "winter-dock");
+  const dec = new Set((state.house.winter && state.house.winter.decorations) || []);
+  for (const item of WINTER_DECORS.slice(0, 6)) {
+    pill.appendChild(btn(item.icon, "winter-" + item.id, () => {
+      toggleWinterDecor(state.house, item.id);
+      persist();
+      refreshRoom("winter_room");
+      renderStationDock();
+    }, dec.has(item.id) ? "active" : ""));
+  }
+  const santaCls = isDecemberHighlight(state.house) ? "december-glow" : "";
+  pill.appendChild(btn("🎅🎁", "santa-event-btn", () => {
+    const res = triggerSantaEvent(state.house);
+    persist();
+    refreshRoom("winter_room");
+    audio.play("sparkle.cue");
+    showCelebration("🎅✨ " + res.giftIcon, 2600);
+    renderStationDock();
+  }, santaCls));
+  dock.appendChild(pill);
+}
+
+function renderPlaygroundDock(dock) {
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "playground-dock");
+  for (const eq of PLAYGROUND_EQUIPMENT) {
+    pill.appendChild(btn(eq.icon, "playground-" + eq.id, () => {
+      const charId = eq.id === "baby_swing" ? "baby" : "aria";
+      const res = playOnEquipment(eq.id, charId);
+      audio.play("sparkle.cue");
+      showCelebration(res.emoji + " 😆✨");
+    }));
+  }
+  dock.appendChild(pill);
+}
+
+function renderSportsDock(dock) {
+  const pill = document.createElement("div");
+  pill.className = "station-pill";
+  pill.setAttribute("data-testid", "sports-dock");
+  for (const sp of SPORTS_GAMES) {
+    pill.appendChild(btn(sp.icon, "sport-" + sp.id, () => openSports(sp.id)));
+  }
+  dock.appendChild(pill);
+}
+
+// ---------------------------------------------------------------- Sports Mini-Game Modal
+function openSports(sportId) {
+  state.sports = createSportsState(sportId);
+  const sp = SPORTS_GAMES.find((s) => s.id === sportId) || SPORTS_GAMES[0];
+  $("#sports-title").textContent = sp.icon;
+  $("#sports-ball").textContent = sp.icon;
+  $("#sports-target").textContent = sportId === "basketball" ? "🏀🥅" : sportId === "soccer" ? "🥅" : "🎯";
+  $("#sports-target").style.transform = "translateX(-50%) scale(1)";
+  $("#sports-ball").style.transform = "translateX(-50%) translateY(0)";
+  $("#sports-modal").hidden = false;
+}
+
+function playSportsShot() {
+  const res = attemptSport(state.house, state.sports, 0.72);
+  const ball = $("#sports-ball");
+  const target = $("#sports-target");
+  ball.style.transform = res.scored
+    ? "translateX(-50%) translateY(-145px) scale(0.9)"
+    : "translateX(-20%) translateY(-90px)";
+  setTimeout(() => { ball.style.transform = "translateX(-50%) translateY(0)"; }, 420);
+  if (res.scored) {
+    target.style.transform = "translateX(-50%) scale(1)";
+    audio.play("sparkle.cue");
+    showCelebration("🎉 🪙 +1");
+    persist();
+    updateHud();
+  } else {
+    target.style.transform = `translateX(-50%) scale(${res.targetScale})`;
+  }
+}
+
+// ---------------------------------------------------------------- Art Room Easel & Gallery
+function buildEaselColors() {
+  const wrap = $("#easel-colors");
+  wrap.innerHTML = "";
+  for (const hex of EASEL_COLORS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "color-dot" + (hex === state.easel.color ? " active" : "");
+    b.style.background = hex;
+    b.addEventListener("click", () => {
+      state.easel.color = hex;
+      state.easel.stamp = null;
+      wrap.querySelectorAll(".color-dot").forEach((d) => d.classList.remove("active"));
+      b.classList.add("active");
+      document.querySelectorAll(".stamp-btn").forEach((s) => s.classList.remove("active"));
+    });
+    wrap.appendChild(b);
+  }
+}
+
+function openEasel() {
+  const canvas = $("#easel-canvas");
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  state.easel.strokes = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
+  state.easel.clearArmedUntil = 0;
+  $("#easel-clear").classList.remove("confirm-armed");
+  $("#easel-modal").hidden = false;
+}
+
+function canvasPoint(canvas, e) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - r.left) / r.width) * canvas.width,
+    y: ((e.clientY - r.top) / r.height) * canvas.height
+  };
+}
+
+function bindEaselCanvas() {
+  const canvas = $("#easel-canvas");
+  const ctx = canvas.getContext("2d");
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state.easel.pointerId !== null) return; // single-finger only
+    state.easel.pointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    const pt = canvasPoint(canvas, e);
+    if (state.easel.stamp) {
+      ctx.font = "44px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.easel.stamp, pt.x, pt.y);
+      pushEaselUndo(ctx, canvas);
+      return;
+    }
+    state.easel.drawing = true;
+    ctx.strokeStyle = state.easel.color;
+    ctx.lineWidth = state.easel.size;
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+    ctx.stroke();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.easel.drawing || e.pointerId !== state.easel.pointerId) return;
+    const pt = canvasPoint(canvas, e);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+  });
+
+  const endStroke = (e) => {
+    if (e.pointerId !== state.easel.pointerId) return;
+    if (state.easel.drawing) pushEaselUndo(ctx, canvas);
+    state.easel.drawing = false;
+    state.easel.pointerId = null;
+  };
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+}
+
+function pushEaselUndo(ctx, canvas) {
+  state.easel.strokes.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  if (state.easel.strokes.length > 21) state.easel.strokes.shift();
+}
+
+async function saveEaselDrawing() {
+  const canvas = $("#easel-canvas");
+  const blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+  if (!blob) return;
+  const artDef = roomById(state.data, "art_room");
+  const used = new Set(Object.keys(placedDrawingsMap()));
+  const openFrame = (artDef.galleryFrames || []).find((f) => !used.has(f.id)) || (artDef.galleryFrames || [])[0];
+  const placement = { roomId: "art_room", frameId: openFrame ? openFrame.id : null };
+  const res = await saveDrawing(blob, { placement });
+  if (res.ok) {
+    await loadGalleryDrawings();
+    persist();
+    refreshRoom("art_room");
+    renderStationDock();
+    audio.play("sparkle.cue");
+    showCelebration("🖼️✨");
+    $("#easel-modal").hidden = true;
+  } else {
+    showCelebration("🖼️ 24/24");
+  }
+}
+
+async function onGalleryFrameTap(frameId) {
+  const map = placedDrawingsMap();
+  if (!state.selectedGalleryFrame) {
+    if (!map[frameId]) return;
+    state.selectedGalleryFrame = frameId;
+    showCelebration("🖼️↔️");
+    return;
+  }
+  const fromId = state.selectedGalleryFrame;
+  state.selectedGalleryFrame = null;
+  if (fromId === frameId) return;
+  const dFrom = map[fromId];
+  const dTo = map[frameId];
+  if (dFrom) {
+    await setDrawingPlacement(dFrom.id, { roomId: "art_room", frameId });
+    dFrom.placement = { roomId: "art_room", frameId };
+  }
+  if (dTo) {
+    await setDrawingPlacement(dTo.id, { roomId: "art_room", frameId: fromId });
+    dTo.placement = { roomId: "art_room", frameId: fromId };
+  }
+  syncDrawingsMetaToHouse();
+  persist();
+  refreshRoom("art_room");
+  audio.play("drag.drop");
+  showCelebration("🖼️✨");
+}
+
+// ---------------------------------------------------------------- Edit Mode (4-Tab Tray + Undo/Eraser/Trash)
+function setMode(mode, sound = true) {
+  state.house.mode = mode === "edit" ? "edit" : "play";
+  document.body.dataset.mode = state.house.mode;
+  $("#edit-drawer").hidden = state.house.mode !== "edit";
+  const btnEl = $("#edit-mode-toggle");
+  btnEl.setAttribute("aria-pressed", state.house.mode === "edit" ? "true" : "false");
+  btnEl.classList.toggle("active", state.house.mode === "edit");
+  if (state.house.mode === "edit") buildEditTray();
+  else {
+    state.eraserActive = false;
+    $("#edit-eraser").setAttribute("aria-pressed", "false");
+  }
+  renderStationDock();
+  layout();
+  if (sound) audio.play("ui.tap");
+  persist();
+}
+
+function pushUndo(roomId) {
+  const snap = snapshotRoom(state.house, roomId);
+  if (!snap) return;
+  state.undoStack.push({ roomId, snap });
+  if (state.undoStack.length > 20) state.undoStack.shift();
+}
+
+function performUndo() {
+  const last = state.undoStack.pop();
+  if (!last) return;
+  restoreRoomSnapshot(state.house, last.roomId, last.snap);
+  persist();
+  refreshRoom(last.roomId);
+  audio.play("ui.tap");
+}
+
+function buildEditTray() {
+  const row = $("#edit-items");
+  row.innerHTML = "";
+  const tab = state.editTab;
+
+  if (tab === "paint") {
+    for (const s of state.data.swatches.walls) row.appendChild(makeSwatchBtn(s, "wall"));
+    for (const s of state.data.swatches.floors) row.appendChild(makeSwatchBtn(s, "floor"));
+  } else if (tab === "wallpaper") {
+    for (const s of state.data.swatches.wallpapers) row.appendChild(makeSwatchBtn(s, "wallpaper"));
+  } else if (tab === "furniture") {
+    for (const d of state.data.catalog.decor) row.appendChild(makePlaceBtn(d));
+  } else if (tab === "stickers") {
+    for (const st of state.data.catalog.stickers) row.appendChild(makePlaceBtn(st));
+  }
+}
+
+function makeSwatchBtn(sw, surface) {
+  const unlocked = isItemUnlocked(state.house, sw.shopId);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "swatch-btn" + (unlocked ? "" : " locked");
+  b.style.background = sw.color;
+  b.setAttribute("data-testid", "swatch-" + sw.id);
+  b.textContent = surface === "floor" ? "🪵" : surface === "wallpaper" ? "🌸" : "🎨";
+  if (!unlocked) {
+    const lock = document.createElement("span");
+    lock.className = "lock-badge";
+    lock.textContent = "🔒";
+    b.appendChild(lock);
+  }
+  b.addEventListener("click", () => {
+    if (!unlocked) { openShop(); return; }
+    const rid = state.house.currentRoom;
+    pushUndo(rid);
+    paintSurface(state.house, state.data, rid, surface, sw.id);
+    persist();
+    refreshRoom(rid);
+    audio.play("paint.apply");
+    burst(currentDef(), currentDef().rect.w / 2, surface === "floor" ? 500 : 200, "✨");
+  });
+  b.addEventListener("pointerdown", (e) => {
+    if (!unlocked) return;
+    state.drag = { type: "swatch", surface, id: sw.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+  });
+  return b;
+}
+
+function makePlaceBtn(item) {
+  const unlocked = isItemUnlocked(state.house, item.shopId);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "swatch-btn" + (unlocked ? "" : " locked");
+  b.style.background = "#FFF8F0";
+  b.setAttribute("data-testid", "place-" + item.id);
+  b.textContent = item.icon || "✨";
+  if (!unlocked) {
+    const lock = document.createElement("span");
+    lock.className = "lock-badge";
+    lock.textContent = "🔒";
+    b.appendChild(lock);
+  }
+  b.addEventListener("click", () => {
+    if (!unlocked) { openShop(); return; }
+    const def = currentDef();
+    pushUndo(def.id);
+    const y = item.kind === "sticker" ? 180 : def.surfaces.floor.y + 110;
+    placeDecor(state.house, state.data, def.id, item.id, def.rect.w * 0.5 + (Math.random() * 140 - 70), y);
+    persist();
+    refreshRoom(def.id);
+    audio.play("drag.drop");
+    burst(def, def.rect.w * 0.5, y, "✨");
+  });
+  b.addEventListener("pointerdown", (e) => {
+    if (!unlocked) return;
+    state.drag = { type: "decor", id: item.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+  });
+  return b;
+}
+
+// ---------------------------------------------------------------- Quick Room Reset (2-Tap Confirm)
+function onResetTap() {
+  const now = Date.now();
+  const b = $("#room-reset");
+  if (now > state.resetArmedUntil) {
+    state.resetArmedUntil = now + 3500;
+    b.textContent = "✨✅";
+    b.classList.add("confirm-armed");
+    audio.play("ui.tap");
+    setTimeout(() => {
+      if (Date.now() >= state.resetArmedUntil) {
+        b.textContent = "✨";
+        b.classList.remove("confirm-armed");
+      }
+    }, 3600);
+    return;
+  }
+  state.resetArmedUntil = 0;
+  b.textContent = "✨";
+  b.classList.remove("confirm-armed");
+  const rid = state.house.currentRoom;
+  pushUndo(rid);
+  resetRoom(state.house, state.data, rid);
+  persist();
+  refreshRoom(rid);
+  audio.play("room.reset");
+  showCelebration("✨🏡✨");
+}
+
+// ---------------------------------------------------------------- House Map, Shop Shelf & Parent Settings
 function buildMap() {
   const grid = $("#map-grid");
   grid.innerHTML = "";
-  const order = ["pool-garden", "bedroom-dressup", "living-lounge", "kitchen-bakery"];
-  for (const id of order) {
-    const room = roomById(state.data, id);
-    if (!room) continue;
+  for (const room of state.data.rooms) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "map-room map-" + room.floor;
-    b.setAttribute("data-testid", "map-room-" + id);
-    b.dataset.room = id;
-    b.innerHTML = `<span class="map-ico">${roomIcon(room.icon)}</span><span class="map-name">${room.name}</span>`;
+    b.className = "map-room";
+    b.setAttribute("data-testid", "map-room-" + room.id);
+    b.dataset.room = room.id;
+    b.innerHTML = `<span class="map-ico">${room.icon}</span><span class="map-name">${room.name}</span>`;
     b.addEventListener("click", () => {
       audio.play("ui.tap");
-      closeMap();
-      goToRoom(id, true);
+      $("#map-modal").hidden = true;
+      goToRoom(room.id, true);
     });
     grid.appendChild(b);
   }
@@ -420,450 +1280,297 @@ function highlightMap() {
   });
 }
 
-function openMap() {
-  $("#map-modal").hidden = false;
-  highlightMap();
-  audio.play("ui.tap");
-}
-function closeMap() {
-  $("#map-modal").hidden = true;
+function openShop() {
+  const grid = $("#shop-grid");
+  grid.innerHTML = "";
+  $("#shop-cash-display").textContent = String((state.house.cash && state.house.cash.balance) || 0);
+  for (const it of state.data.shopItems) {
+    const owned = isItemUnlocked(state.house, it.id);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "shop-item" + (owned ? " owned" : "");
+    b.setAttribute("data-testid", "shop-item-" + it.id);
+    const dots = owned ? "✅" : "🪙".repeat(Math.min(it.price, 8));
+    b.innerHTML = `<span style="font-size:34px">${it.icon}</span><span class="coin-dots">${dots}</span>`;
+    b.addEventListener("click", () => {
+      const res = buyShopItem(state.house, state.data, it.id);
+      if (res.ok) {
+        audio.play("sparkle.cue");
+        persist();
+        updateHud();
+        buildEditTray();
+        refreshRoom(state.house.currentRoom);
+        renderStationDock();
+        openShop();
+      } else {
+        b.classList.remove("wiggle");
+        void b.offsetWidth;
+        b.classList.add("wiggle");
+      }
+    });
+    grid.appendChild(b);
+  }
+  $("#shop-modal").hidden = false;
 }
 
-function updateElevator() {
-  const floor = currentDef().floor;
-  document.querySelectorAll("[data-floor]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.floor === floor);
-  });
-}
-
-function roomsOnFloor(floor) {
-  return state.data.rooms.filter((r) => r.floor === floor);
-}
-
-function jumpFloor(floor) {
-  const rooms = roomsOnFloor(floor);
-  if (!rooms.length) return;
-  const sameSide = rooms.find((r) => r.rect.x === currentDef().rect.x) || rooms[0];
-  goToRoom(sameSide.id, true);
-  audio.play("ui.tap");
-}
-
-function updateMuteButton() {
-  const b = $("#audio-mute");
-  b.classList.toggle("muted", state.house.muted);
-  b.setAttribute("aria-pressed", state.house.muted ? "true" : "false");
-  b.textContent = state.house.muted ? "🔇" : "🔊";
+function updateParentLabels() {
+  if (!state.house || !state.house.settings) return;
+  const s = state.house.settings;
+  $("#toggle-sandbox").textContent = (s.sandboxUnlockAll ? "🔓" : "🔒") + " Sandbox Unlock All: " + (s.sandboxUnlockAll ? "ON" : "OFF");
+  $("#toggle-mute").textContent = (state.house.muted ? "🔇 Sound: OFF" : "🔊 Sound: ON");
+  $("#toggle-december").textContent = "🎅 December Highlight: " + (s.santaDecemberHighlight ? "ON" : "OFF");
 }
 
 function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(CHANGELOG_KEY); } catch {}
   if (seen === state.version) return;
-  const modal = $("#whats-new");
   $("#whats-new-list").innerHTML = CHANGELOG.items.map((it) => `<li><span>${it.icon}</span></li>`).join("");
-  modal.hidden = false;
+  $("#whats-new").hidden = false;
 }
 
-function dismissWhatsNew() {
-  $("#whats-new").hidden = true;
-  try { localStorage.setItem(CHANGELOG_KEY, state.version); } catch {}
-  audio.play("ui.tap");
+// ---------------------------------------------------------------- Pointer Dragging (Single-Finger Ownership)
+function clientToWorld(cx, cy) {
+  const rect = $("#stage").getBoundingClientRect();
+  return {
+    x: (cx - rect.left - state.camera.x) / state.camera.scale,
+    y: (cy - rect.top - state.camera.y) / state.camera.scale
+  };
 }
 
+function onPointerDown(e) {
+  if (state.drag && state.drag.pointerId !== e.pointerId) return; // single-finger rule
+  const itemG = e.target.closest && e.target.closest(".item-group");
+  if (itemG) {
+    const uid = itemG.dataset.uid;
+    if (state.house.mode === "edit" && state.eraserActive) {
+      pushUndo(state.house.currentRoom);
+      if (removeItem(state.house, uid)) {
+        persist();
+        refreshRoom(state.house.currentRoom);
+        audio.play("drag.drop");
+      }
+      return;
+    }
+    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+    itemG.classList.add("dragging");
+    audio.play("drag.pickup");
+  }
+}
+
+function onPointerMove(e) {
+  const d = state.drag;
+  if (!d || d.pointerId !== e.pointerId) return;
+  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 6) d.moved = true;
+  if (d.type === "item" && d.el) {
+    const w = clientToWorld(e.clientX, e.clientY);
+    const def = currentDef();
+    const lx = clamp(w.x - def.rect.x, 20, def.rect.w - 20);
+    const ly = clamp(w.y - def.rect.y, 40, def.rect.h - 10);
+    d.el.setAttribute("transform", `translate(${lx.toFixed(1)}, ${ly.toFixed(1)})`);
+  }
+}
+
+function onPointerUp(e) {
+  const d = state.drag;
+  if (!d || d.pointerId !== e.pointerId) return;
+  state.drag = null;
+
+  if (d.type === "item") {
+    if (d.el) d.el.classList.remove("dragging");
+    // Check drop on Trashcan in edit mode
+    const trash = $("#edit-trash");
+    if (state.house.mode === "edit" && trash) {
+      const tr = trash.getBoundingClientRect();
+      if (e.clientX >= tr.left && e.clientX <= tr.right && e.clientY >= tr.top && e.clientY <= tr.bottom) {
+        pushUndo(state.house.currentRoom);
+        if (removeItem(state.house, d.uid)) {
+          persist();
+          refreshRoom(state.house.currentRoom);
+          audio.play("drag.drop");
+          return;
+        }
+      }
+    }
+    const w = clientToWorld(e.clientX, e.clientY);
+    const hitRoom = roomAtWorldPoint(state.data, w.x, w.y) || currentDef();
+    moveItem(state.house, state.data, d.uid, hitRoom.id, w.x - hitRoom.rect.x, w.y - hitRoom.rect.y);
+    persist();
+    refreshRoom(hitRoom.id);
+    audio.play("drag.drop");
+    return;
+  }
+
+  if (!d.moved) return;
+  const w = clientToWorld(e.clientX, e.clientY);
+  const hitRoom = roomAtWorldPoint(state.data, w.x, w.y) || currentDef();
+  const lx = w.x - hitRoom.rect.x;
+  const ly = w.y - hitRoom.rect.y;
+  if (d.type === "swatch") {
+    const surf = d.surface === "wallpaper" ? "wallpaper" : (surfaceAt(hitRoom, lx, ly) || d.surface);
+    pushUndo(hitRoom.id);
+    paintSurface(state.house, state.data, hitRoom.id, surf, d.id);
+    persist();
+    refreshRoom(hitRoom.id);
+    audio.play("paint.apply");
+    burst(hitRoom, lx, ly, "✨");
+  } else if (d.type === "decor") {
+    pushUndo(hitRoom.id);
+    placeDecor(state.house, state.data, hitRoom.id, d.id, lx, ly);
+    persist();
+    refreshRoom(hitRoom.id);
+    audio.play("drag.drop");
+    burst(hitRoom, lx, ly, "✨");
+  }
+}
+
+// ---------------------------------------------------------------- UI Bindings
 function bindUi() {
-  $("#edit-mode-toggle").addEventListener("click", () => {
-    setMode(state.house.mode === "edit" ? "play" : "edit");
+  $("#house-map-btn").addEventListener("click", () => {
+    highlightMap();
+    $("#map-modal").hidden = false;
+    audio.play("ui.tap");
   });
-  $("#room-reset").addEventListener("click", () => doReset());
-  $("#house-map-btn").addEventListener("click", openMap);
-  $("#map-close").addEventListener("click", () => { closeMap(); audio.play("ui.tap"); });
-  $("#whats-new-close").addEventListener("click", dismissWhatsNew);
-  $("#audio-mute").addEventListener("click", () => {
+  $("#map-close").addEventListener("click", () => { $("#map-modal").hidden = true; audio.play("ui.tap"); });
+  $("#map-shop-btn").addEventListener("click", () => { $("#map-modal").hidden = true; openShop(); });
+  $("#shop-close").addEventListener("click", () => { $("#shop-modal").hidden = true; audio.play("ui.tap"); });
+  $("#parent-close").addEventListener("click", () => { $("#parent-modal").hidden = true; audio.play("ui.tap"); });
+  $("#sports-close").addEventListener("click", () => { $("#sports-modal").hidden = true; audio.play("ui.tap"); });
+  $("#sports-action-btn").addEventListener("click", playSportsShot);
+  $("#whats-new-close").addEventListener("click", () => {
+    $("#whats-new").hidden = true;
+    try { localStorage.setItem(CHANGELOG_KEY, state.version); } catch {}
+    audio.play("ui.tap");
+  });
+
+  // Cash Purse: tap = Shop Shelf, 3-second hold = Parent Settings
+  const purse = $("#hud-cash-purse");
+  let holdTimer = null;
+  let held = false;
+  purse.addEventListener("pointerdown", () => {
+    held = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      held = true;
+      updateParentLabels();
+      $("#parent-modal").hidden = false;
+      audio.play("ui.tap");
+    }, 3000);
+  });
+  const endPurse = () => { clearTimeout(holdTimer); };
+  purse.addEventListener("pointerup", () => {
+    clearTimeout(holdTimer);
+    if (!held) openShop();
+  });
+  purse.addEventListener("pointercancel", endPurse);
+  purse.addEventListener("pointerleave", endPurse);
+
+  // Parent Settings toggles
+  $("#toggle-sandbox").addEventListener("click", () => {
+    state.house.settings.sandboxUnlockAll = !state.house.settings.sandboxUnlockAll;
+    persist();
+    updateHud();
+    buildEditTray();
+    renderStationDock();
+  });
+  $("#toggle-mute").addEventListener("click", () => {
     state.house.muted = !state.house.muted;
+    state.house.settings.audio = !state.house.muted;
     audio.setMuted(state.house.muted);
     persist();
-    updateMuteButton();
-    if (!state.house.muted) audio.play("ui.tap");
+    updateHud();
   });
+  $("#toggle-december").addEventListener("click", () => {
+    state.house.settings.santaDecemberHighlight = !state.house.settings.santaDecemberHighlight;
+    persist();
+    updateHud();
+    renderStationDock();
+  });
+  $("#replay-story-btn").addEventListener("click", () => {
+    replayStoryline(state.house);
+    persist();
+    refreshRoom("living_room");
+    refreshRoom("bedroom");
+    renderStationDock();
+    $("#parent-modal").hidden = true;
+    showCelebration("💖🔄");
+  });
+
+  $("#edit-mode-toggle").addEventListener("click", () => setMode(state.house.mode === "edit" ? "play" : "edit"));
+  $("#room-reset").addEventListener("click", onResetTap);
+  $("#pan-left").addEventListener("click", () => panFloor(-1));
+  $("#pan-right").addEventListener("click", () => panFloor(1));
+
   document.querySelectorAll("[data-floor]").forEach((b) => {
     b.addEventListener("click", () => jumpFloor(b.dataset.floor));
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.editTab = b.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach((t) => t.classList.toggle("active", t === b));
+      buildEditTray();
+      audio.play("ui.tap");
+    });
+  });
+
+  $("#edit-undo").addEventListener("click", performUndo);
+  $("#edit-eraser").addEventListener("click", () => {
+    state.eraserActive = !state.eraserActive;
+    $("#edit-eraser").setAttribute("aria-pressed", state.eraserActive ? "true" : "false");
+    audio.play("ui.tap");
+  });
+
+  // Easel controls
+  bindEaselCanvas();
+  $("#easel-close").addEventListener("click", () => { $("#easel-modal").hidden = true; });
+  $("#easel-save").addEventListener("click", saveEaselDrawing);
+  $("#easel-undo").addEventListener("click", () => {
+    if (state.easel.strokes.length <= 1) return;
+    state.easel.strokes.pop();
+    const ctx = $("#easel-canvas").getContext("2d");
+    ctx.putImageData(state.easel.strokes[state.easel.strokes.length - 1], 0, 0);
+  });
+  $("#easel-clear").addEventListener("click", () => {
+    const now = Date.now();
+    const b = $("#easel-clear");
+    if (now > state.easel.clearArmedUntil) {
+      state.easel.clearArmedUntil = now + 3000;
+      b.classList.add("confirm-armed");
+      return;
+    }
+    state.easel.clearArmedUntil = 0;
+    b.classList.remove("confirm-armed");
+    const c = $("#easel-canvas");
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, c.width, c.height);
+    pushEaselUndo(ctx, c);
+  });
+  document.querySelectorAll(".size-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.easel.size = Number(b.dataset.size) || 12;
+      state.easel.stamp = null;
+      document.querySelectorAll(".size-btn").forEach((x) => x.classList.toggle("active", x === b));
+      document.querySelectorAll(".stamp-btn").forEach((s) => s.classList.remove("active"));
+    });
+  });
+  document.querySelectorAll(".stamp-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.easel.stamp = state.easel.stamp === b.dataset.stamp ? null : b.dataset.stamp;
+      document.querySelectorAll(".stamp-btn").forEach((s) => s.classList.toggle("active", s.dataset.stamp === state.easel.stamp));
+    });
   });
 
   const stage = $("#stage");
   stage.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("pointercancel", onPointerCancel);
-  stage.addEventListener("lostpointercapture", (e) => {
-    if (state.drag && state.drag.pointerId === e.pointerId) cancelDrag();
-  });
-
-  $("#edit-drawer").addEventListener("pointerdown", onDrawerDown);
-
-  window.addEventListener("resize", () => layout());
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", () => layout());
-    window.visualViewport.addEventListener("scroll", () => layout());
-  }
-  window.addEventListener("gesturestart", (e) => e.preventDefault());
-  document.addEventListener("dblclick", (e) => e.preventDefault());
-
-  // idle pink cues
-  setInterval(pulseIdleCues, 2400);
+  window.addEventListener("pointercancel", () => { state.drag = null; });
+  window.addEventListener("resize", layout);
 }
 
-function doReset() {
-  const id = state.house.currentRoom;
-  resetRoom(state.house, state.data, id);
-  persist();
-  refreshRoom(id);
-  audio.play("room.reset");
-  sparkleAtRoom(id);
-}
-
-function sparkleAtRoom(roomId) {
-  const room = roomById(state.data, roomId);
-  const fx = state.fx;
-  for (let i = 0; i < 14; i++) {
-    const s = el("text", {
-      x: room.rect.x + 80 + Math.random() * (room.rect.w - 160),
-      y: room.rect.y + 80 + Math.random() * (room.rect.h - 140),
-      "font-size": 28 + Math.random() * 18,
-      class: "spark"
-    }, fx);
-    s.textContent = "✨";
-    setTimeout(() => s.remove(), 900);
-  }
-}
-
-function burst(room, x, y, glyph) {
-  const fx = state.fx;
-  for (let i = 0; i < 8; i++) {
-    const s = el("text", {
-      x: room.rect.x + x + (Math.random() - 0.5) * 80,
-      y: room.rect.y + y - 40 + (Math.random() - 0.5) * 60,
-      "font-size": 26,
-      class: "spark"
-    }, fx);
-    s.textContent = glyph;
-    setTimeout(() => s.remove(), 900);
-  }
-}
-
-function pulseIdleCues() {
-  if (state.drag) return;
-  document.querySelectorAll(".idle-cue").forEach((c, i) => {
-    c.style.animation = "none";
-    void c.getBoundingClientRect();
-    c.style.animation = "";
-    c.classList.add("pulse");
-    setTimeout(() => c.classList.remove("pulse"), 1200);
-  });
-}
-
-function clientToWorld(clientX, clientY) {
-  const svg = $("#scene");
-  const world = $("#world");
-  const pt = svg.createSVGPoint();
-  pt.x = clientX;
-  pt.y = clientY;
-  const ctm = world.getScreenCTM();
-  if (!ctm) return { x: 0, y: 0 };
-  const p = pt.matrixTransform(ctm.inverse());
-  return { x: p.x, y: p.y };
-}
-
-function worldToRoom(room, wx, wy) {
-  return { x: wx - room.rect.x, y: wy - room.rect.y };
-}
-
-function onDrawerDown(e) {
-  const btn = e.target.closest(".swatch");
-  if (!btn) return;
-  if (state.drag) return;
-  e.preventDefault();
-  const decor = btn.dataset.decor;
-  const swatch = btn.dataset.swatch;
-  state.drag = {
-    pointerId: e.pointerId,
-    type: decor ? "decor" : "swatch",
-    id: decor || swatch,
-    surface: btn.dataset.surface || null,
-    startX: e.clientX,
-    startY: e.clientY,
-    ghost: makeGhost(btn, e.clientX, e.clientY)
-  };
-  audio.play("drag.pickup");
-  try { btn.setPointerCapture(e.pointerId); } catch {}
-}
-
-function makeGhost(btn, x, y) {
-  const g = document.createElement("div");
-  g.className = "drag-ghost";
-  g.style.background = btn.style.background || "#fff";
-  if (btn.dataset.decor) g.innerHTML = btn.innerHTML;
-  g.style.left = x + "px";
-  g.style.top = y + "px";
-  document.body.appendChild(g);
-  return g;
-}
-
-function onPointerDown(e) {
-  if (e.button != null && e.button !== 0) return;
-  if (state.drag) return; // ignore extra fingers
-  if (!$("#whats-new").hidden || !$("#map-modal").hidden) return;
-
-  const itemNode = e.target.closest(".item");
-  if (itemNode) {
-    e.preventDefault();
-    startItemDrag(e, itemNode);
-    return;
-  }
-
-  // tap mirror / salon sparkle
-  const roomNode = e.target.closest(".room");
-  if (roomNode && state.house.mode === "play") {
-    const room = roomById(state.data, roomNode.dataset.room);
-    const w = clientToWorld(e.clientX, e.clientY);
-    const local = worldToRoom(room, w.x, w.y);
-    const mirror = (room.zones || []).find((z) => z.kind === "mirror" && Math.hypot(local.x - z.x, local.y - z.y) < z.r);
-    if (mirror) {
-      audio.play("sparkle.cue");
-      burst(room, mirror.x, mirror.y, "⭐");
-    }
-  }
-
-  // background pan
-  state.pan = {
-    pointerId: e.pointerId,
-    startX: e.clientX,
-    startY: e.clientY,
-    camX: state.camera.x,
-    camY: state.camera.y,
-    moved: false
-  };
-}
-
-function startItemDrag(e, node) {
-  const roomId = node.dataset.room;
-  const uid = node.dataset.uid;
-  const roomState = state.house.rooms[roomId];
-  const item = roomState.items.find((it) => it.uid === uid);
-  if (!item) return;
-  const room = roomById(state.data, roomId);
-  node.classList.add("dragging");
-  state.drag = {
-    pointerId: e.pointerId,
-    type: "item",
-    roomId,
-    uid,
-    itemId: item.id,
-    origin: { x: item.x, y: item.y },
-    node,
-    startClientX: e.clientX,
-    startClientY: e.clientY
-  };
-  try { node.setPointerCapture(e.pointerId); } catch {}
-  audio.play("drag.pickup");
-  showCompatibleCues(room, item.id);
-  if (roomId !== state.house.currentRoom) goToRoom(roomId, true);
-}
-
-function showCompatibleCues(room, itemId) {
-  clearCues();
-  const zones = compatibleZones(room, itemId);
-  const g = document.querySelector(`.room[data-room="${room.id}"]`);
-  if (!g) return;
-  for (const z of zones) {
-    const cue = g.querySelector(`.zone-cue[data-zone="${z.id}"]`);
-    if (cue) cue.classList.add("show");
-  }
-  if (state.house.mode === "edit") return;
-}
-
-function clearCues() {
-  document.querySelectorAll(".zone-cue.show").forEach((c) => c.classList.remove("show"));
-  document.querySelectorAll(".surface.preview").forEach((s) => s.classList.remove("preview"));
-}
-
-function onPointerMove(e) {
-  if (state.drag && e.pointerId === state.drag.pointerId) {
-    moveDrag(e);
-    return;
-  }
-  if (state.pan && e.pointerId === state.pan.pointerId && !state.drag) {
-    const dx = e.clientX - state.pan.startX;
-    const dy = e.clientY - state.pan.startY;
-    if (Math.hypot(dx, dy) > 8) state.pan.moved = true;
-    if (!state.pan.moved) return;
-    state.camera.x = state.pan.camX + dx;
-    // slight vertical follow so floors can be peeked, but keep gentle
-    state.camera.y = state.pan.camY + dy * 0.35;
-    applyCamera();
-  }
-}
-
-function moveDrag(e) {
-  const d = state.drag;
-  if (d.type === "swatch" || d.type === "decor") {
-    d.ghost.style.left = e.clientX + "px";
-    d.ghost.style.top = e.clientY + "px";
-    previewPaint(e, d);
-    return;
-  }
-  if (d.type === "item") {
-    const room = roomById(state.data, d.roomId);
-    const w = clientToWorld(e.clientX, e.clientY);
-    const local = worldToRoom(room, w.x, w.y);
-    d.node.setAttribute("transform", `translate(${local.x} ${local.y - 18})`);
-    d.last = local;
-  }
-}
-
-function previewPaint(e, d) {
-  document.querySelectorAll(".surface.preview").forEach((s) => s.classList.remove("preview"));
-  if (d.type !== "swatch") return;
-  const target = document.elementFromPoint(e.clientX, e.clientY);
-  const surface = target && target.closest ? target.closest(".surface") : null;
-  if (surface && surface.dataset.surface === d.surface) surface.classList.add("preview");
-}
-
-function onPointerUp(e) {
-  if (state.drag && e.pointerId === state.drag.pointerId) {
-    finishDrag(e);
-    return;
-  }
-  if (state.pan && e.pointerId === state.pan.pointerId) {
-    const pan = state.pan;
-    state.pan = null;
-    if (pan.moved) settlePan();
-  }
-}
-
-function onPointerCancel(e) {
-  if (state.drag && e.pointerId === state.drag.pointerId) {
-    cancelDrag();
-    return;
-  }
-  if (state.pan && e.pointerId === state.pan.pointerId) {
-    state.pan = null;
-    layout();
-  }
-}
-
-function cancelDrag() {
-  const d = state.drag;
-  if (!d) return;
-  if (d.ghost) d.ghost.remove();
-  if (d.node) {
-    d.node.classList.remove("dragging");
-    d.node.setAttribute("transform", `translate(${d.origin.x} ${d.origin.y})`);
-  }
-  state.drag = null;
-  clearCues();
-}
-
-function finishDrag(e) {
-  const d = state.drag;
-  state.drag = null;
-  clearCues();
-  if (d.type === "swatch" || d.type === "decor") {
-    if (d.ghost) d.ghost.remove();
-    dropEdit(e, d);
-    return;
-  }
-  if (d.type === "item") {
-    d.node.classList.remove("dragging");
-    const room = roomById(state.data, d.roomId);
-    const w = clientToWorld(e.clientX, e.clientY);
-    const local = worldToRoom(room, w.x, w.y);
-    const item = state.house.rooms[d.roomId].items.find((it) => it.uid === d.uid);
-    const result = resolveDrop(room, item, local.x, local.y, d.origin);
-    moveItem(state.house, d.roomId, d.uid, result.x, result.y);
-    persist();
-    refreshRoom(d.roomId);
-    if (result.action === "snapback") audio.play("drag.drop");
-    else if (result.reaction) {
-      audio.play(result.reaction);
-      const glyph = result.reaction === "pool.splash" ? "💦" : result.reaction === "bake.ding" ? "✨" : "⭐";
-      burst(room, result.x, result.y, glyph);
-      if (result.reaction === "pool.splash") ripple(room, result.x, result.y);
-    } else audio.play("drag.drop");
-  }
-}
-
-function ripple(room, x, y) {
-  const fx = state.fx;
-  const c = el("ellipse", {
-    cx: room.rect.x + x,
-    cy: room.rect.y + y,
-    rx: 10, ry: 5,
-    fill: "none", stroke: "#E8FBFF", "stroke-width": 5, class: "ripple"
-  }, fx);
-  setTimeout(() => c.remove(), 800);
-}
-
-function dropEdit(e, d) {
-  const target = document.elementFromPoint(e.clientX, e.clientY);
-  const roomNode = target && target.closest ? target.closest(".room") : null;
-  if (!roomNode) {
-    audio.play("drag.drop");
-    return;
-  }
-  const roomId = roomNode.dataset.room;
-  const room = roomById(state.data, roomId);
-  const w = clientToWorld(e.clientX, e.clientY);
-  const local = worldToRoom(room, w.x, w.y);
-
-  if (d.type === "swatch") {
-    const surfaceNode = target.closest(".surface");
-    let surface = surfaceNode ? surfaceNode.dataset.surface : surfaceAt(room, local.x, local.y);
-    if (surface !== d.surface) {
-      // if dropped on the other surface, still allow if the swatch matches that surface type? No: wall swatches paint walls only.
-      surface = surfaceAt(room, local.x, local.y);
-    }
-    if (surface === d.surface) {
-      paintSurface(state.house, state.data, roomId, surface, d.id);
-      persist();
-      refreshRoom(roomId);
-      audio.play("paint.apply");
-      burst(room, local.x, local.y, "✨");
-      goToRoom(roomId, true);
-    } else {
-      audio.play("drag.drop");
-    }
-    return;
-  }
-
-  if (d.type === "decor") {
-    if (local.x < -20 || local.y < -20 || local.x > room.rect.w + 20 || local.y > room.rect.h + 20) {
-      audio.play("drag.drop");
-      return;
-    }
-    placeDecor(state.house, state.data, roomId, d.id, local.x, Math.max(local.y, room.surfaces.floor.y + 40));
-    persist();
-    refreshRoom(roomId);
-    audio.play("drag.drop");
-    burst(room, local.x, local.y, "✨");
-    goToRoom(roomId, true);
-  }
-}
-
-function settlePan() {
-  // snap camera to nearest room center on the same floor if close, else current room
-  const stage = $("#stage");
-  const rect = stage.getBoundingClientRect();
-  const c = state.camera;
-  let best = currentDef();
-  let bestD = Infinity;
-  for (const room of state.data.rooms) {
-    const cam = framedCamera(room.id, rect);
-    const d = Math.hypot(cam.x - c.x, cam.y - c.y);
-    if (d < bestD) { bestD = d; best = room; }
-  }
-  goToRoom(best.id, true);
-}
-
+// ---------------------------------------------------------------- QA Debug Hook
 function exposeDebug() {
   Object.defineProperty(window, "__DREAMHOUSE_DEBUG__", {
     configurable: true,
@@ -875,16 +1582,21 @@ function exposeDebug() {
           placed.push({ id: it.id, uid: it.uid, x: it.x, y: it.y, roomId: rid, kind: it.kind });
         }
       }
-      const drag = state.drag ? {
-        type: state.drag.type,
-        id: state.drag.itemId || state.drag.id,
-        pointerId: state.drag.pointerId
-      } : null;
       return Object.freeze({
         room: roomId,
+        activeRoom: roomId,
         mode: state.house.mode,
+        cash: Object.freeze({ ...state.house.cash }),
+        story: Object.freeze({
+          hearts: state.house.story.hearts,
+          stage: state.house.story.stage,
+          baby: Object.freeze({ ...state.house.story.baby })
+        }),
+        baby: Object.freeze({ ...state.house.story.baby }),
+        drawingsCount: state.drawingsCache.length,
+        sandboxUnlockAll: Boolean(state.house.settings && state.house.settings.sandboxUnlockAll),
         placedItems: Object.freeze(placed.map((p) => Object.freeze(p))),
-        activeDrag: drag ? Object.freeze(drag) : null,
+        activeDrag: state.drag ? Object.freeze({ type: state.drag.type, id: state.drag.itemId || state.drag.id }) : null,
         audioUnlocked: audio.unlocked,
         muted: state.house.muted,
         version: state.version,
@@ -892,12 +1604,10 @@ function exposeDebug() {
         swPackCache: state.swPackCache,
         swStatus: state.swStatus,
         audioState: audio.getAudioState(),
-        rooms: Object.freeze(Object.fromEntries(Object.entries(state.house.rooms).map(([id, r]) => [id, Object.freeze({ wall: r.wall, floor: r.floor })])))
+        rooms: Object.freeze(Object.fromEntries(Object.entries(state.house.rooms).map(([id, r]) => [id, Object.freeze({ wall: r.wall, wallpaper: r.wallpaper, floor: r.floor })])))
       });
     }
   });
 }
 
-boot().catch((err) => {
-  console.error(err);
-});
+boot().catch((err) => { console.error(err); });

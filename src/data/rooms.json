@@ -1,583 +1,1043 @@
 {
   "schema": 1,
+  "version": "0.2.0-v1core",
   "world": {
-    "width": 2120,
-    "height": 1880,
-    "elevator": {
-      "x": 0,
-      "y": 0,
-      "w": 160
-    }
+    "width": 3120,
+    "height": 2560,
+    "elevatorWidth": 160
   },
   "palette": {
-    "dreamhousePink": "#FF5CA8",
-    "glow": "#FF8AC4",
-    "deepPink": "#D63882",
-    "blush": "#FFD6EA",
-    "sunlitCream": "#FFF8F0",
-    "warmPlaster": "#F7ECDF",
-    "softLinen": "#EFE2D2",
-    "coastalAqua": "#5CD4E8",
-    "shallowPool": "#8BE8F5",
-    "skyWash": "#D8F4FA",
-    "mintSage": "#7CE0B8",
-    "softMint": "#C6F5E1",
-    "buttercupSun": "#FFD55E",
-    "brass": "#E0A951",
-    "lavenderDream": "#C5A3FF",
-    "softLilac": "#E9DCFF",
-    "honeyOak": "#D9A46E",
-    "lightMaple": "#ECC59B",
-    "warmPlumInk": "#3B2840"
+    "dreamhouse_pink": "#FF5CA8",
+    "dreamhouse_pink_glow": "#FF8AC4",
+    "dreamhouse_pink_deep": "#D63882",
+    "dreamhouse_pink_blush": "#FFD6EA",
+    "sunlit_cream": "#FFF8F0",
+    "coastal_aqua": "#5CD4E8",
+    "mint_sage": "#7CE0B8",
+    "buttercup_sun": "#FFD55E",
+    "lavender_dream": "#C5A3FF",
+    "honey_oak": "#D9A46E",
+    "warm_plum_ink": "#3B2840"
   },
   "floors": [
     {
-      "id": "roof",
+      "id": "floor_3",
+      "index": 3,
+      "elevatorButton": 3,
+      "label": "3rd Floor",
+      "icon": "🎨"
+    },
+    {
+      "id": "floor_2",
       "index": 2,
-      "label": "Rooftop"
+      "elevatorButton": 2,
+      "label": "2nd Floor",
+      "icon": "☕"
     },
     {
-      "id": "upper",
+      "id": "floor_1",
       "index": 1,
-      "label": "Upstairs"
+      "elevatorButton": 1,
+      "label": "1st Floor",
+      "icon": "🛋️"
     },
     {
-      "id": "ground",
+      "id": "outdoor",
       "index": 0,
-      "label": "Downstairs"
+      "elevatorButton": null,
+      "label": "Outdoor",
+      "icon": "🌳"
     }
   ],
   "rooms": [
     {
-      "id": "pool-garden",
-      "name": "Rooftop Pool & Garden Terrace",
-      "floor": "roof",
-      "activity": "pool",
-      "icon": "pool",
+      "id": "living_room",
+      "name": "Living Room",
+      "floor": "floor_1",
+      "slot": "left",
+      "icon": "🛋️",
       "rect": {
         "x": 160,
-        "y": 0,
-        "w": 1960,
-        "h": 620
-      },
-      "defaults": {
-        "wall": "wall-sky",
-        "floor": "floor-deck"
+        "y": 1240,
+        "w": 1470,
+        "h": 640
       },
       "surfaces": {
         "wall": {
-          "x": 0,
           "y": 0,
-          "w": 1960,
-          "h": 300
+          "h": 420
         },
         "floor": {
-          "x": 0,
-          "y": 300,
-          "w": 1960,
-          "h": 320
+          "y": 420,
+          "h": 220
         }
       },
-      "zones": [
-        {
-          "id": "pool",
-          "kind": "pool",
-          "x": 1180,
-          "y": 470,
-          "r": 260,
-          "accepts": [
-            "beach-ball",
-            "flamingo-float"
-          ]
-        },
-        {
-          "id": "planter",
-          "kind": "garden",
-          "x": 1680,
-          "y": 430,
-          "r": 150,
-          "accepts": [
-            "watering-can"
-          ]
-        },
-        {
-          "id": "lounge",
-          "kind": "chair",
-          "x": 360,
-          "y": 470,
-          "r": 140,
-          "accepts": [
-            "aria",
-            "friend-mint",
-            "puppy",
-            "kitten"
-          ]
-        }
+      "defaults": {
+        "wall": "wall-cream",
+        "floor": "floor-wood",
+        "wallpaper": null
+      },
+      "stations": [
+        "ken_hangout",
+        "dance_spot",
+        "shop_shelf"
       ],
       "items": [
         {
           "id": "aria",
           "kind": "character",
           "x": 520,
-          "y": 560
+          "y": 545
         },
         {
-          "id": "beach-ball",
+          "id": "partner_ken",
+          "kind": "character",
+          "x": 760,
+          "y": 545
+        },
+        {
+          "id": "sunny",
+          "kind": "pet",
+          "x": 340,
+          "y": 565
+        },
+        {
+          "id": "peaches",
+          "kind": "pet",
+          "x": 1080,
+          "y": 565
+        }
+      ]
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom + Nursery",
+      "floor": "floor_1",
+      "slot": "right",
+      "icon": "🛏️",
+      "rect": {
+        "x": 1630,
+        "y": 1240,
+        "w": 1470,
+        "h": 640
+      },
+      "surfaces": {
+        "wall": {
+          "y": 0,
+          "h": 420
+        },
+        "floor": {
+          "y": 420,
+          "h": 220
+        }
+      },
+      "defaults": {
+        "wall": "wall-lavender",
+        "floor": "floor-wood",
+        "wallpaper": "wall-pink-dots"
+      },
+      "stations": [
+        "bed",
+        "nursery_corner",
+        "baby_changing_table"
+      ],
+      "items": [
+        {
+          "id": "maya",
+          "kind": "character",
+          "x": 430,
+          "y": 545
+        },
+        {
+          "id": "teddy-bear",
           "kind": "prop",
-          "x": 820,
-          "y": 560
+          "x": 640,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "coffee_shop",
+      "name": "Coffee Shop",
+      "floor": "floor_2",
+      "slot": "left",
+      "icon": "☕",
+      "rect": {
+        "x": 160,
+        "y": 620,
+        "w": 1470,
+        "h": 620
+      },
+      "surfaces": {
+        "wall": {
+          "y": 0,
+          "h": 400
+        },
+        "floor": {
+          "y": 400,
+          "h": 220
+        }
+      },
+      "defaults": {
+        "wall": "wall-blush",
+        "floor": "floor-cream-tile",
+        "wallpaper": "wall-stripes"
+      },
+      "stations": [
+        "keurig",
+        "counter_toppings",
+        "customer_spot",
+        "date_table"
+      ],
+      "items": [
+        {
+          "id": "coffee-cup",
+          "kind": "prop",
+          "x": 420,
+          "y": 430
+        },
+        {
+          "id": "cream-jug",
+          "kind": "prop",
+          "x": 560,
+          "y": 430
+        },
+        {
+          "id": "sugar-bowl",
+          "kind": "prop",
+          "x": 680,
+          "y": 430
+        },
+        {
+          "id": "whipped-cream",
+          "kind": "prop",
+          "x": 800,
+          "y": 430
+        },
+        {
+          "id": "leo",
+          "kind": "character",
+          "x": 1180,
+          "y": 535
+        }
+      ]
+    },
+    {
+      "id": "flower_shop",
+      "name": "Flower Shop",
+      "floor": "floor_2",
+      "slot": "right",
+      "icon": "💐",
+      "rect": {
+        "x": 1630,
+        "y": 620,
+        "w": 1470,
+        "h": 620
+      },
+      "surfaces": {
+        "wall": {
+          "y": 0,
+          "h": 400
+        },
+        "floor": {
+          "y": 400,
+          "h": 220
+        }
+      },
+      "defaults": {
+        "wall": "wall-mint",
+        "floor": "floor-wood",
+        "wallpaper": "wall-hearts"
+      },
+      "stations": [
+        "flower_buckets",
+        "wrapping_table",
+        "customer_spot"
+      ],
+      "items": [
+        {
+          "id": "bouquet-prop",
+          "kind": "prop",
+          "x": 680,
+          "y": 455
         },
         {
           "id": "watering-can",
           "kind": "prop",
-          "x": 1500,
-          "y": 560
+          "x": 320,
+          "y": 545
         },
         {
-          "id": "puppy",
+          "id": "sofia",
           "kind": "character",
-          "x": 980,
-          "y": 575
+          "x": 1160,
+          "y": 535
         }
       ]
     },
     {
-      "id": "bedroom-dressup",
-      "name": "Aria's Bedroom",
-      "floor": "upper",
-      "activity": "dressup-salon",
-      "icon": "bed",
+      "id": "art_room",
+      "name": "Art Room",
+      "floor": "floor_3",
+      "slot": "left",
+      "icon": "🎨",
       "rect": {
         "x": 160,
-        "y": 620,
-        "w": 1960,
+        "y": 0,
+        "w": 980,
         "h": 620
-      },
-      "defaults": {
-        "wall": "wall-pink-dots",
-        "floor": "floor-wood"
       },
       "surfaces": {
         "wall": {
-          "x": 0,
           "y": 0,
-          "w": 1960,
           "h": 400
         },
         "floor": {
-          "x": 0,
           "y": 400,
-          "w": 1960,
           "h": 220
         }
       },
-      "zones": [
+      "defaults": {
+        "wall": "wall-cream",
+        "floor": "floor-wood",
+        "wallpaper": null
+      },
+      "stations": [
+        "easel",
+        "gallery_wall"
+      ],
+      "galleryFrames": [
         {
-          "id": "bed",
-          "kind": "chair",
-          "x": 420,
-          "y": 500,
-          "r": 180,
-          "accepts": [
-            "aria",
-            "friend-mint",
-            "friend-braids",
-            "puppy",
-            "kitten",
-            "teddy"
-          ]
+          "id": "frame-1",
+          "x": 460,
+          "y": 72,
+          "w": 140,
+          "h": 108
         },
         {
-          "id": "vanity-mirror",
-          "kind": "mirror",
-          "x": 980,
-          "y": 250,
-          "r": 140,
-          "accepts": [
-            "hairbrush",
-            "hair-dryer"
-          ]
+          "id": "frame-2",
+          "x": 630,
+          "y": 72,
+          "w": 140,
+          "h": 108
         },
         {
-          "id": "salon-chair",
-          "kind": "chair",
-          "x": 980,
-          "y": 520,
-          "r": 140,
-          "accepts": [
-            "aria",
-            "friend-mint",
-            "friend-braids"
-          ]
+          "id": "frame-3",
+          "x": 800,
+          "y": 72,
+          "w": 140,
+          "h": 108
         },
         {
-          "id": "closet",
-          "kind": "outfit",
-          "x": 1580,
-          "y": 500,
-          "r": 170,
-          "accepts": [
-            "dress-rainbow",
-            "bow",
-            "tiara"
-          ]
+          "id": "frame-4",
+          "x": 460,
+          "y": 205,
+          "w": 140,
+          "h": 108
+        },
+        {
+          "id": "frame-5",
+          "x": 630,
+          "y": 205,
+          "w": 140,
+          "h": 108
+        },
+        {
+          "id": "frame-6",
+          "x": 800,
+          "y": 205,
+          "w": 140,
+          "h": 108
         }
       ],
       "items": [
         {
-          "id": "aria",
-          "kind": "character",
-          "x": 700,
-          "y": 575
-        },
-        {
-          "id": "teddy",
+          "id": "paint-palette",
           "kind": "prop",
-          "x": 360,
-          "y": 560
-        },
-        {
-          "id": "hairbrush",
-          "kind": "prop",
-          "x": 1120,
-          "y": 560
-        },
-        {
-          "id": "hair-dryer",
-          "kind": "prop",
-          "x": 1280,
-          "y": 555
-        },
-        {
-          "id": "friend-braids",
-          "kind": "character",
-          "x": 1500,
-          "y": 575
-        },
-        {
-          "id": "kitten",
-          "kind": "character",
-          "x": 860,
-          "y": 575
+          "x": 260,
+          "y": 520
         }
       ]
     },
     {
-      "id": "living-lounge",
-      "name": "Sunlit Living Room",
-      "floor": "ground",
-      "activity": "music",
-      "icon": "music",
+      "id": "winter_room",
+      "name": "Winter Room",
+      "floor": "floor_3",
+      "slot": "center",
+      "icon": "❄️",
       "rect": {
-        "x": 160,
-        "y": 1240,
+        "x": 1140,
+        "y": 0,
         "w": 980,
-        "h": 640
-      },
-      "defaults": {
-        "wall": "wall-cream",
-        "floor": "floor-wood"
+        "h": 620
       },
       "surfaces": {
         "wall": {
-          "x": 0,
           "y": 0,
-          "w": 980,
-          "h": 410
+          "h": 400
         },
         "floor": {
-          "x": 0,
-          "y": 410,
-          "w": 980,
-          "h": 230
+          "y": 400,
+          "h": 220
         }
       },
-      "zones": [
-        {
-          "id": "sofa",
-          "kind": "chair",
-          "x": 340,
-          "y": 520,
-          "r": 180,
-          "accepts": [
-            "aria",
-            "friend-mint",
-            "puppy",
-            "kitten",
-            "guitar"
-          ]
-        },
-        {
-          "id": "stage",
-          "kind": "stage",
-          "x": 760,
-          "y": 540,
-          "r": 140,
-          "accepts": [
-            "guitar",
-            "microphone"
-          ]
-        }
+      "defaults": {
+        "wall": "wall-sky",
+        "floor": "floor-aqua",
+        "wallpaper": "wall-snow"
+      },
+      "stations": [
+        "tree_spot",
+        "snowman_spot",
+        "santa_button"
       ],
       "items": [
         {
-          "id": "friend-mint",
-          "kind": "character",
-          "x": 560,
-          "y": 590
-        },
-        {
-          "id": "guitar",
+          "id": "gift-box",
           "kind": "prop",
-          "x": 800,
-          "y": 585
-        },
-        {
-          "id": "puppy",
-          "kind": "character",
-          "x": 180,
-          "y": 595
+          "x": 480,
+          "y": 550
         }
       ]
     },
     {
-      "id": "kitchen-bakery",
-      "name": "Baking Kitchen",
-      "floor": "ground",
-      "activity": "bake",
-      "icon": "cake",
+      "id": "doctors_office",
+      "name": "Doctor's Office",
+      "floor": "floor_3",
+      "slot": "right",
+      "icon": "🩺",
       "rect": {
-        "x": 1140,
-        "y": 1240,
+        "x": 2120,
+        "y": 0,
         "w": 980,
-        "h": 640
+        "h": 620
+      },
+      "surfaces": {
+        "wall": {
+          "y": 0,
+          "h": 400
+        },
+        "floor": {
+          "y": 400,
+          "h": 220
+        }
       },
       "defaults": {
         "wall": "wall-mint",
-        "floor": "floor-pink-tile"
+        "floor": "floor-cream-tile",
+        "wallpaper": null
       },
-      "surfaces": {
-        "wall": {
-          "x": 0,
-          "y": 0,
-          "w": 980,
-          "h": 410
-        },
-        "floor": {
-          "x": 0,
-          "y": 410,
-          "w": 980,
-          "h": 230
-        }
-      },
-      "zones": [
-        {
-          "id": "oven",
-          "kind": "oven",
-          "x": 820,
-          "y": 470,
-          "r": 140,
-          "accepts": [
-            "cupcake",
-            "mixing-bowl"
-          ]
-        },
-        {
-          "id": "counter",
-          "kind": "counter",
-          "x": 430,
-          "y": 430,
-          "r": 170,
-          "accepts": [
-            "cupcake",
-            "mixing-bowl",
-            "whisk"
-          ]
-        },
-        {
-          "id": "island",
-          "kind": "counter",
-          "x": 430,
-          "y": 560,
-          "r": 160,
-          "accepts": [
-            "cupcake"
-          ]
-        }
+      "stations": [
+        "checkup_table",
+        "baby_checkup_table",
+        "tool_tray"
       ],
       "items": [
         {
-          "id": "aria",
-          "kind": "character",
-          "x": 640,
-          "y": 600
+          "id": "stethoscope-prop",
+          "kind": "prop",
+          "x": 230,
+          "y": 465
         },
         {
-          "id": "cupcake",
+          "id": "thermometer-prop",
+          "kind": "prop",
+          "x": 320,
+          "y": 465
+        },
+        {
+          "id": "bandage-prop",
+          "kind": "prop",
+          "x": 410,
+          "y": 465
+        }
+      ]
+    },
+    {
+      "id": "playground",
+      "name": "Playground",
+      "floor": "outdoor",
+      "slot": "left",
+      "icon": "🛝",
+      "rect": {
+        "x": 160,
+        "y": 1880,
+        "w": 1470,
+        "h": 640
+      },
+      "surfaces": {
+        "wall": {
+          "y": 0,
+          "h": 390
+        },
+        "floor": {
+          "y": 390,
+          "h": 250
+        }
+      },
+      "defaults": {
+        "wall": "wall-sky",
+        "floor": "floor-mint",
+        "wallpaper": null
+      },
+      "stations": [
+        "slide",
+        "swings",
+        "baby_swing",
+        "sandbox",
+        "seesaw"
+      ],
+      "items": [
+        {
+          "id": "sand-bucket",
+          "kind": "prop",
+          "x": 960,
+          "y": 555
+        },
+        {
+          "id": "beach-ball",
+          "kind": "prop",
+          "x": 1280,
+          "y": 560
+        }
+      ]
+    },
+    {
+      "id": "sports_zone",
+      "name": "Sports Zone",
+      "floor": "outdoor",
+      "slot": "right",
+      "icon": "🏀",
+      "rect": {
+        "x": 1630,
+        "y": 1880,
+        "w": 1470,
+        "h": 640
+      },
+      "surfaces": {
+        "wall": {
+          "y": 0,
+          "h": 390
+        },
+        "floor": {
+          "y": 390,
+          "h": 250
+        }
+      },
+      "defaults": {
+        "wall": "wall-sky",
+        "floor": "floor-deck",
+        "wallpaper": null
+      },
+      "stations": [
+        "basketball",
+        "soccer",
+        "baseball",
+        "softball"
+      ],
+      "items": [
+        {
+          "id": "basketball-prop",
           "kind": "prop",
           "x": 360,
-          "y": 575
+          "y": 555
         },
         {
-          "id": "mixing-bowl",
+          "id": "soccer-ball",
           "kind": "prop",
-          "x": 250,
-          "y": 585
+          "x": 740,
+          "y": 560
         },
         {
-          "id": "kitten",
-          "kind": "character",
-          "x": 860,
-          "y": 605
+          "id": "baseball-bat",
+          "kind": "prop",
+          "x": 1120,
+          "y": 550
         }
       ]
     }
   ],
-  "catalog": {
-    "characters": {
-      "aria": {
-        "name": "Aria",
-        "w": 150,
-        "h": 280
-      },
-      "friend-mint": {
-        "name": "Mint",
-        "w": 150,
-        "h": 280
-      },
-      "friend-braids": {
-        "name": "Braids",
-        "w": 150,
-        "h": 280
-      },
-      "puppy": {
-        "name": "Puppy",
-        "w": 130,
-        "h": 120
-      },
-      "kitten": {
-        "name": "Kitten",
-        "w": 100,
-        "h": 110
-      }
-    },
-    "props": {
-      "cupcake": {
-        "w": 90,
-        "h": 110
-      },
-      "mixing-bowl": {
-        "w": 120,
-        "h": 80
-      },
-      "hairbrush": {
-        "w": 70,
-        "h": 140
-      },
-      "hair-dryer": {
-        "w": 120,
-        "h": 110
-      },
-      "beach-ball": {
-        "w": 110,
-        "h": 110
-      },
-      "watering-can": {
-        "w": 130,
-        "h": 110
-      },
-      "guitar": {
-        "w": 90,
-        "h": 180
-      },
-      "teddy": {
-        "w": 100,
-        "h": 110
-      }
-    },
-    "decor": {
-      "plant": {
-        "w": 120,
-        "h": 170
-      },
-      "lamp": {
-        "w": 90,
-        "h": 160
-      },
-      "pillow": {
-        "w": 110,
-        "h": 80
-      },
-      "flamingo": {
-        "w": 120,
-        "h": 110
-      }
-    }
-  },
   "swatches": {
     "walls": [
       {
-        "id": "wall-pink-dots",
-        "color": "#FFD6EA",
-        "pattern": "dots"
-      },
-      {
         "id": "wall-cream",
         "color": "#FFF8F0",
-        "pattern": "plain"
+        "pattern": "plain",
+        "label": "Cream"
+      },
+      {
+        "id": "wall-blush",
+        "color": "#FFD6EA",
+        "pattern": "plain",
+        "label": "Blush"
       },
       {
         "id": "wall-mint",
         "color": "#C6F5E1",
-        "pattern": "plain"
+        "pattern": "plain",
+        "label": "Mint"
       },
       {
         "id": "wall-lavender",
         "color": "#E9DCFF",
-        "pattern": "stars"
+        "pattern": "plain",
+        "label": "Lavender"
       },
       {
         "id": "wall-sky",
         "color": "#D8F4FA",
-        "pattern": "plain"
+        "pattern": "plain",
+        "label": "Aqua"
+      },
+      {
+        "id": "wall-gold",
+        "color": "#FFEAA0",
+        "pattern": "plain",
+        "label": "Sun"
+      }
+    ],
+    "wallpapers": [
+      {
+        "id": "wall-pink-dots",
+        "color": "#FFD6EA",
+        "pattern": "dots",
+        "label": "Pink Dots"
+      },
+      {
+        "id": "wall-lavender-stars",
+        "color": "#E9DCFF",
+        "pattern": "stars",
+        "label": "Lavender Stars"
       },
       {
         "id": "wall-gold-stars",
         "color": "#FFEAA0",
-        "pattern": "stars"
+        "pattern": "stars",
+        "label": "Gold Stars",
+        "shopId": "shop_wallpaper_stars"
+      },
+      {
+        "id": "wall-stripes",
+        "color": "#FFE8F2",
+        "pattern": "stripes",
+        "label": "Candy Stripes"
+      },
+      {
+        "id": "wall-hearts",
+        "color": "#FFDDF0",
+        "pattern": "hearts",
+        "label": "Sweet Hearts"
+      },
+      {
+        "id": "wall-snow",
+        "color": "#D8F4FA",
+        "pattern": "snow",
+        "label": "Snowflakes"
       }
     ],
     "floors": [
       {
         "id": "floor-wood",
         "color": "#D9A46E",
-        "pattern": "planks"
+        "pattern": "planks",
+        "label": "Honey Oak"
       },
       {
         "id": "floor-pink-tile",
         "color": "#FFD6EA",
-        "pattern": "dots"
+        "pattern": "dots",
+        "label": "Pink Tile"
       },
       {
         "id": "floor-cream-tile",
         "color": "#F7ECDF",
-        "pattern": "tiles"
+        "pattern": "tiles",
+        "label": "Cream Tile"
       },
       {
         "id": "floor-mint",
         "color": "#C6F5E1",
-        "pattern": "tiles"
+        "pattern": "tiles",
+        "label": "Mint Check",
+        "shopId": "shop_flooring_mint_check"
       },
       {
         "id": "floor-deck",
         "color": "#ECC59B",
-        "pattern": "planks"
+        "pattern": "planks",
+        "label": "Deck"
       },
       {
         "id": "floor-aqua",
         "color": "#8BE8F5",
-        "pattern": "tiles"
+        "pattern": "tiles",
+        "label": "Aqua Tile"
       }
     ]
-  }
+  },
+  "catalog": {
+    "characters": [
+      {
+        "id": "aria",
+        "name": "Aria",
+        "kind": "character",
+        "w": 120,
+        "h": 215
+      },
+      {
+        "id": "partner_ken",
+        "name": "Ken",
+        "kind": "character",
+        "w": 120,
+        "h": 220
+      },
+      {
+        "id": "maya",
+        "name": "Maya",
+        "kind": "character",
+        "w": 120,
+        "h": 215
+      },
+      {
+        "id": "leo",
+        "name": "Leo",
+        "kind": "character",
+        "w": 120,
+        "h": 215
+      },
+      {
+        "id": "sofia",
+        "name": "Sofia",
+        "kind": "character",
+        "w": 120,
+        "h": 215
+      },
+      {
+        "id": "baby",
+        "name": "Baby",
+        "kind": "character",
+        "w": 84,
+        "h": 105
+      },
+      {
+        "id": "sunny",
+        "name": "Sunny",
+        "kind": "pet",
+        "w": 96,
+        "h": 96
+      },
+      {
+        "id": "peaches",
+        "name": "Peaches",
+        "kind": "pet",
+        "w": 88,
+        "h": 92
+      }
+    ],
+    "props": [
+      {
+        "id": "teddy-bear",
+        "kind": "prop",
+        "w": 82,
+        "h": 94
+      },
+      {
+        "id": "coffee-cup",
+        "kind": "prop",
+        "w": 68,
+        "h": 74
+      },
+      {
+        "id": "cream-jug",
+        "kind": "prop",
+        "w": 64,
+        "h": 74
+      },
+      {
+        "id": "sugar-bowl",
+        "kind": "prop",
+        "w": 68,
+        "h": 66
+      },
+      {
+        "id": "whipped-cream",
+        "kind": "prop",
+        "w": 58,
+        "h": 86
+      },
+      {
+        "id": "bouquet-prop",
+        "kind": "prop",
+        "w": 92,
+        "h": 106
+      },
+      {
+        "id": "watering-can",
+        "kind": "prop",
+        "w": 94,
+        "h": 86
+      },
+      {
+        "id": "paint-palette",
+        "kind": "prop",
+        "w": 92,
+        "h": 78
+      },
+      {
+        "id": "gift-box",
+        "kind": "prop",
+        "w": 86,
+        "h": 86
+      },
+      {
+        "id": "stethoscope-prop",
+        "kind": "prop",
+        "w": 78,
+        "h": 84
+      },
+      {
+        "id": "thermometer-prop",
+        "kind": "prop",
+        "w": 64,
+        "h": 78
+      },
+      {
+        "id": "bandage-prop",
+        "kind": "prop",
+        "w": 74,
+        "h": 62
+      },
+      {
+        "id": "sand-bucket",
+        "kind": "prop",
+        "w": 80,
+        "h": 84
+      },
+      {
+        "id": "beach-ball",
+        "kind": "prop",
+        "w": 82,
+        "h": 82
+      },
+      {
+        "id": "basketball-prop",
+        "kind": "prop",
+        "w": 74,
+        "h": 74
+      },
+      {
+        "id": "soccer-ball",
+        "kind": "prop",
+        "w": 74,
+        "h": 74
+      },
+      {
+        "id": "baseball-bat",
+        "kind": "prop",
+        "w": 88,
+        "h": 86
+      }
+    ],
+    "decor": [
+      {
+        "id": "plant-pot",
+        "kind": "decor",
+        "icon": "🪴",
+        "w": 96,
+        "h": 120,
+        "shopId": "shop_decor_plant_flowers"
+      },
+      {
+        "id": "fairy-lights",
+        "kind": "decor",
+        "icon": "✨",
+        "w": 150,
+        "h": 70,
+        "shopId": "shop_decor_fairy_lights"
+      },
+      {
+        "id": "lamp-star",
+        "kind": "decor",
+        "icon": "🌟",
+        "w": 88,
+        "h": 140
+      },
+      {
+        "id": "plush-bear",
+        "kind": "decor",
+        "icon": "🧸",
+        "w": 84,
+        "h": 96,
+        "shopId": "shop_toy_teddy"
+      },
+      {
+        "id": "tea-table",
+        "kind": "decor",
+        "icon": "🫖",
+        "w": 120,
+        "h": 92
+      },
+      {
+        "id": "lounger-pink",
+        "kind": "decor",
+        "icon": "🛋️",
+        "w": 156,
+        "h": 108,
+        "shopId": "shop_furniture_lounger"
+      },
+      {
+        "id": "baby-stroller",
+        "kind": "decor",
+        "icon": "🍼",
+        "w": 122,
+        "h": 118,
+        "shopId": "shop_toy_baby_stroller"
+      }
+    ],
+    "stickers": [
+      {
+        "id": "sticker-star",
+        "kind": "sticker",
+        "icon": "⭐",
+        "w": 72,
+        "h": 72
+      },
+      {
+        "id": "sticker-heart",
+        "kind": "sticker",
+        "icon": "💖",
+        "w": 72,
+        "h": 72,
+        "shopId": "shop_sticker_pack_hearts"
+      },
+      {
+        "id": "sticker-rainbow",
+        "kind": "sticker",
+        "icon": "🌈",
+        "w": 86,
+        "h": 68
+      },
+      {
+        "id": "sticker-butterfly",
+        "kind": "sticker",
+        "icon": "🦋",
+        "w": 74,
+        "h": 74
+      },
+      {
+        "id": "sticker-flower",
+        "kind": "sticker",
+        "icon": "🌸",
+        "w": 72,
+        "h": 72
+      },
+      {
+        "id": "sticker-snowflake",
+        "kind": "sticker",
+        "icon": "❄️",
+        "w": 72,
+        "h": 72
+      },
+      {
+        "id": "sticker-paw",
+        "kind": "sticker",
+        "icon": "🐾",
+        "w": 70,
+        "h": 70
+      },
+      {
+        "id": "sticker-crown",
+        "kind": "sticker",
+        "icon": "👑",
+        "w": 76,
+        "h": 66
+      }
+    ]
+  },
+  "shopItems": [
+    {
+      "id": "shop_decor_plant_flowers",
+      "type": "decor",
+      "price": 3,
+      "icon": "🪴"
+    },
+    {
+      "id": "shop_decor_fairy_lights",
+      "type": "decor",
+      "price": 3,
+      "icon": "✨"
+    },
+    {
+      "id": "shop_sticker_pack_hearts",
+      "type": "decor",
+      "price": 3,
+      "icon": "💖"
+    },
+    {
+      "id": "shop_wallpaper_stars",
+      "type": "decor",
+      "price": 3,
+      "icon": "🌟"
+    },
+    {
+      "id": "shop_flooring_mint_check",
+      "type": "decor",
+      "price": 3,
+      "icon": "🟩"
+    },
+    {
+      "id": "shop_outfit_rainbow_dress",
+      "type": "outfit",
+      "price": 5,
+      "icon": "👗"
+    },
+    {
+      "id": "shop_outfit_star_pajamas",
+      "type": "outfit",
+      "price": 5,
+      "icon": "🌙"
+    },
+    {
+      "id": "shop_acc_tiara",
+      "type": "outfit",
+      "price": 5,
+      "icon": "👑"
+    },
+    {
+      "id": "shop_toy_teddy",
+      "type": "toy",
+      "price": 3,
+      "icon": "🧸"
+    },
+    {
+      "id": "shop_toy_baby_stroller",
+      "type": "toy",
+      "price": 8,
+      "icon": "🍼"
+    },
+    {
+      "id": "shop_furniture_lounger",
+      "type": "furniture",
+      "price": 8,
+      "icon": "🛋️"
+    },
+    {
+      "id": "shop_gift_for_ken",
+      "type": "gift",
+      "price": 3,
+      "icon": "🎁"
+    },
+    {
+      "id": "shop_winter_ornament_set",
+      "type": "decor",
+      "price": 3,
+      "icon": "🎄"
+    },
+    {
+      "id": "shop_art_stamp_pack",
+      "type": "toy",
+      "price": 3,
+      "icon": "🎨"
+    }
+  ]
 }

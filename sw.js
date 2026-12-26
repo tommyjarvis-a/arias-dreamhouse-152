@@ -9,7 +9,7 @@
 //   { type: "PREFETCH_PACK", urls: [...] } -> { type: "PREFETCH_PACK_RESULT", requested, cached, skipped, failed }
 //   { type: "SKIP_WAITING" }
 
-const VERSION = "0.1.0-proto";
+const VERSION = "0.2.0-v1core";
 const CACHE_PREFIX = "dreamhouse152-";
 const SHELL_CACHE = "dreamhouse152-shell-v" + VERSION;
 const PACK_CACHE = "dreamhouse152-packs-v" + VERSION;
@@ -25,6 +25,7 @@ const CORE_ASSETS = [
   "./src/styles.css",
   "./src/main.js",
   "./src/engine.js",
+  "./src/features.js",
   "./src/storage.js",
   "./src/audio.js",
   "./src/art.js",
