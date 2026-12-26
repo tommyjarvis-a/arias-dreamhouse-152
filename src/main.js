@@ -79,12 +79,18 @@ import {
 import { AudioManager } from "./audio.js";
 import { furnitureSvg, itemSvg, patternDefs } from "./art.js";
 
-const VERSION_FALLBACK = "1.0.1";
+const VERSION_FALLBACK = "1.0.2";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
+// Screen px a background press may travel and still count as a tap-to-walk instead of a floor pan.
+const PAN_TAP_THRESHOLD = 8;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
   version: VERSION_FALLBACK,
+  v102: [
+    { icon: "👣", text: "Fixed tap-to-walk on empty floor alongside room panning" },
+    { icon: "📱", text: "Improved top bar fit on compact portrait phones" }
+  ],
   v101: [
     { icon: "🪵", text: "Slim 3D dollhouse floor, wall & ground cutaways" },
     { icon: "🛗", text: "Sculpted 3D elevator shaft & scalloped roof trim" },
@@ -2087,7 +2093,8 @@ function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(CHANGELOG_KEY); } catch {}
   if (seen === state.version) return;
-  const items = state.version === "1.0.1" && CHANGELOG.v101 ? CHANGELOG.v101 : CHANGELOG.items;
+  const items = state.version === "1.0.2" && CHANGELOG.v102 ? CHANGELOG.v102
+    : state.version === "1.0.1" && CHANGELOG.v101 ? CHANGELOG.v101 : CHANGELOG.items;
   $("#whats-new-list").innerHTML = items.map((it) => `<li><span>${it.icon}</span>${it.text ? `<span class="whats-text"> ${it.text}</span>` : ""}</li>`).join("");
   $("#whats-new").hidden = false;
 }
@@ -2405,7 +2412,7 @@ function onPointerDown(e) {
   const rect = $("#stage").getBoundingClientRect();
   if (isPhonePortrait(rect) || (state.panBounds && state.panBounds.hi > state.panBounds.lo + 2)) {
     // Background drag pans across a zoomed-in floor (phone portrait also swipes between floors).
-    state.drag = { type: "pan", pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, moved: false };
+    state.drag = { type: "pan", pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, moved: false, playMode: state.house.mode === "play" };
   }
 }
 
@@ -2416,7 +2423,8 @@ function onPointerMove(e) {
   const d = state.drag;
   if (!d || d.pointerId !== e.pointerId) return;
   if (d.type === "pan") {
-    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 12) d.moved = true;
+    // Pan only once the finger travels past the tap threshold; smaller motion stays a tap.
+    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= PAN_TAP_THRESHOLD) d.moved = true;
     if (d.moved) panPhoneBy(e.clientX - d.lastX);
     d.lastX = e.clientX;
     return;
@@ -2457,6 +2465,11 @@ function onPointerUp(e) {
     const dy = e.clientY - d.startY;
     const dx = e.clientX - d.startX;
     const stageRect = $("#stage").getBoundingClientRect();
+    if (!d.moved && Math.hypot(dx, dy) < PAN_TAP_THRESHOLD && d.playMode && state.house.mode === "play") {
+      // A tap on empty floor (no real pan): walk the active doll to the tapped 2.5D spot.
+      handlePlayTap(e);
+      return;
+    }
     if (isPhonePortrait(stageRect) && d.moved && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) {
       // Vertical swipe moves between floors via the elevator order (3, 2, 1, outdoor).
       const order = ["floor_3", "floor_2", "floor_1", "outdoor"];

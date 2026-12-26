@@ -573,3 +573,11 @@ html, body {
   #elevator-shaft .elev-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; font-size: 20px; }
   #elevator-shaft::after { width: 44px; }
 }
+
+/* Compact portrait phones: tighten the top HUD so every button and the version label fit. */
+@media (max-width: 430px) and (orientation: portrait) {
+  #hud { gap: 4px; padding: 8px 6px; }
+  #hud .kid-btn { min-width: 46px; padding-left: 6px; padding-right: 6px; }
+  #hud .cash-pill { min-width: 96px; padding-left: 8px; padding-right: 8px; gap: 4px; font-size: 20px; }
+  #hud #app-version { font-size: 10px; }
+}
