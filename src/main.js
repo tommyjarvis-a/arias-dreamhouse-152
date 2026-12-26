@@ -199,6 +199,7 @@ async function boot() {
   goToRoom(state.house.currentRoom, false);
   renderStationDock();
   maybeShowWhatsNew();
+  showWelcomeCredit();
   registerSw();
   exposeDebug();
 
@@ -1507,6 +1508,16 @@ function updateParentLabels() {
   $("#toggle-sandbox").textContent = (s.sandboxUnlockAll ? "🔓" : "🔒") + " Sandbox Unlock All: " + (s.sandboxUnlockAll ? "ON" : "OFF");
   $("#toggle-mute").textContent = (state.house.muted ? "🔇 Sound: OFF" : "🔊 Sound: ON");
   $("#toggle-december").textContent = "🎅 December Highlight: " + (s.santaDecemberHighlight ? "ON" : "OFF");
+}
+
+function showWelcomeCredit() {
+  const credit = $("#welcome-credit");
+  if (!credit) return;
+  credit.hidden = false;
+  window.setTimeout(() => {
+    credit.classList.add("is-gone");
+    window.setTimeout(() => { credit.hidden = true; }, 700);
+  }, 4200);
 }
 
 function maybeShowWhatsNew() {
