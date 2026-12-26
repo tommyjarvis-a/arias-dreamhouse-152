@@ -1769,7 +1769,7 @@ function buildEaselColors() {
 
 function openEasel() {
   const canvas = $("#easel-canvas");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   state.easel.strokes = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
@@ -1788,7 +1788,7 @@ function canvasPoint(canvas, e) {
 
 function bindEaselCanvas() {
   const canvas = $("#easel-canvas");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -2676,7 +2676,7 @@ function bindUi() {
   $("#easel-undo").addEventListener("click", () => {
     if (state.easel.strokes.length <= 1) return;
     state.easel.strokes.pop();
-    const ctx = $("#easel-canvas").getContext("2d");
+    const ctx = $("#easel-canvas").getContext("2d", { willReadFrequently: true });
     ctx.putImageData(state.easel.strokes[state.easel.strokes.length - 1], 0, 0);
   });
   $("#easel-clear").addEventListener("click", () => {
@@ -2690,7 +2690,7 @@ function bindUi() {
     state.easel.clearArmedUntil = 0;
     b.classList.remove("confirm-armed");
     const c = $("#easel-canvas");
-    const ctx = c.getContext("2d");
+    const ctx = c.getContext("2d", { willReadFrequently: true });
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, c.width, c.height);
     pushEaselUndo(ctx, c);
