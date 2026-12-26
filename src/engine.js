@@ -379,13 +379,14 @@ export function bringDollToRoom(house, data, dollId, roomId, x, y) {
     // Tap-summon with no drop point: pick a clean floor spot that isn't stacked on another doll.
     const others = house.rooms[roomId].items.filter((it) => CAST_IDS.includes(it.id));
     const base = floorSpot(data, roomId, undefined, undefined);
+    const def = roomById(data, roomId);
     const cands = [];
-    for (const dy of [0, -40, 40, -80]) for (const dx of [0, 170, -170, 330, -330, 490, -490]) cands.push(floorSpot(data, roomId, base.x + dx, base.y + dy));
-    const clear = (c) => others.every((o) => Math.abs(o.x - c.x) >= 110 || Math.abs(o.y - c.y) >= 50);
-    spot = cands.find(clear) || cands.reduce((best, c) => {
-      const d = (q) => Math.min(...others.map((o) => Math.hypot(o.x - q.x, (o.y - q.y) * 2)), 1e9);
-      return d(c) > d(best) ? c : best;
-    }, cands[0]);
+    for (let cx = 90; cx <= def.rect.w - 90; cx += 45) {
+      for (const dy of [0, -40, 40]) cands.push(floorSpot(data, roomId, cx, base.y + dy));
+    }
+    const minDx = (q) => others.length ? Math.min(...others.map((o) => Math.abs(o.x - q.x))) : 1e9;
+    const clear = (c) => minDx(c) >= 165;
+    spot = cands.find(clear) || cands.reduce((best, c) => (minDx(c) > minDx(best) ? c : best), cands[0]);
   }
   item.x = spot.x;
   item.y = spot.y;

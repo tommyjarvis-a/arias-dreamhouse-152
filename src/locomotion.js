@@ -191,13 +191,13 @@ export function finishInteraction(walk) {
 
 export const STATION_ANCHORS = Object.freeze({
   living_room: { shop_shelf: { x: 1180, y: 540 }, outdoor_door: { x: 180, y: 540 }, ken_hangout: { x: 700, y: 545 }, dance_spot: { x: 670, y: 560 }, sofa: { x: 670, y: 545 } },
-  bedroom: { bed: { x: 320, y: 545 }, nursery_corner: { x: 1060, y: 540 }, baby_changing_table: { x: 1310, y: 540 } },
+  bedroom: { bed: { x: 320, y: 545 }, vanity: { x: 670, y: 535 }, nursery_corner: { x: 1060, y: 540 }, baby_changing_table: { x: 1310, y: 540 } },
   coffee_shop: { keurig: { x: 300, y: 530 }, counter_toppings: { x: 620, y: 530 }, customer_spot: { x: 1100, y: 535 }, date_table: { x: 1120, y: 535 } },
   flower_shop: { flower_buckets: { x: 320, y: 540 }, wrapping_table: { x: 760, y: 540 }, customer_spot: { x: 1120, y: 535 } },
   art_room: { easel: { x: 240, y: 530 }, gallery_wall: { x: 680, y: 520 } },
-  winter_room: { tree_spot: { x: 280, y: 540 }, snowman_spot: { x: 760, y: 540 }, santa_button: { x: 500, y: 520 } },
+  winter_room: { tree_spot: { x: 280, y: 540 }, fireplace: { x: 495, y: 530 }, snowman_spot: { x: 760, y: 540 }, santa_button: { x: 500, y: 520 } },
   doctors_office: { checkup_table: { x: 640, y: 540 }, baby_checkup_table: { x: 700, y: 540 }, tool_tray: { x: 320, y: 530 } },
-  playground: { slide: { x: 250, y: 540 }, swings: { x: 640, y: 540 }, baby_swing: { x: 700, y: 540 }, sandbox: { x: 1000, y: 545 }, seesaw: { x: 1280, y: 540 } },
+  playground: { slide: { x: 250, y: 540 }, seesaw: { x: 680, y: 540 }, swings: { x: 852, y: 540 }, baby_swing: { x: 1096, y: 540 }, sandbox: { x: 1185, y: 545 } },
   sports_zone: { basketball: { x: 340, y: 545 }, soccer: { x: 720, y: 545 }, baseball: { x: 1140, y: 545 }, softball: { x: 1140, y: 545 } }
 });
 

@@ -218,12 +218,16 @@ export function furnitureSvg(roomId, state = {}) {
         <ellipse cx="730" cy="548" rx="340" ry="62" fill="#FFD6EA" stroke="#FF8AC4" stroke-width="6"/>
         <ellipse cx="730" cy="548" rx="250" ry="42" fill="#FFF8F0" opacity="0.7"/>
         <!-- Curved Dreamhouse pink sofa -->
-        <rect x="480" y="334" width="380" height="130" rx="44" fill="#FF5CA8" stroke="#3B2840" stroke-width="3"/>
-        <rect x="514" y="388" width="312" height="68" rx="22" fill="#FF8AC4" stroke="#3B2840" stroke-width="2.5"/>
-        <circle cx="548" cy="396" r="22" fill="#FFD55E" stroke="#3B2840" stroke-width="2"/>
-        <circle cx="792" cy="396" r="22" fill="#7CE0B8" stroke="#3B2840" stroke-width="2"/>
-        <!-- Round coffee table -->
-        <ellipse cx="670" cy="512" rx="110" ry="26" fill="#D9A46E" stroke="#3B2840" stroke-width="3"/>
+        <g class="station-hit" data-station="sofa" style="cursor:pointer">
+          <rect x="480" y="334" width="380" height="130" rx="44" fill="#FF5CA8" stroke="#3B2840" stroke-width="3" pointer-events="all"/>
+          <rect x="514" y="388" width="312" height="68" rx="22" fill="#FF8AC4" stroke="#3B2840" stroke-width="2.5"/>
+          <circle cx="548" cy="396" r="22" fill="#FFD55E" stroke="#3B2840" stroke-width="2"/>
+          <circle cx="792" cy="396" r="22" fill="#7CE0B8" stroke="#3B2840" stroke-width="2"/>
+        </g>
+        <!-- Round coffee table / dance rug -->
+        <g class="station-hit" data-station="dance_spot" style="cursor:pointer">
+          <ellipse cx="670" cy="512" rx="110" ry="26" fill="#D9A46E" stroke="#3B2840" stroke-width="3" pointer-events="all"/>
+        </g>
         <!-- Shop Shelf display on right -->
         <g class="station-hit" data-station="shop_shelf" style="cursor:pointer">
           <rect x="1140" y="138" width="240" height="290" rx="20" fill="#FFF8F0" stroke="#FF5CA8" stroke-width="5"/>
@@ -248,13 +252,18 @@ export function furnitureSvg(roomId, state = {}) {
         <circle cx="730" cy="56" r="9" fill="#5CD4E8"/><circle cx="980" cy="78" r="9" fill="#FFD55E"/>
         <circle cx="1220" cy="76" r="9" fill="#FF8AC4"/>
         <!-- Canopy bed -->
-        <rect x="120" y="150" width="380" height="310" rx="28" fill="#FFD6EA" stroke="#FF5CA8" stroke-width="4"/>
-        <path d="M120 180 Q310 110 500 180" fill="#FF5CA8" stroke="#3B2840" stroke-width="3"/>
-        <rect x="148" y="330" width="324" height="122" rx="22" fill="#FFF8F0" stroke="#3B2840" stroke-width="3"/>
-        <rect x="172" y="302" width="110" height="44" rx="16" fill="#C5A3FF" stroke="#3B2840" stroke-width="2.4"/>
+        <g class="station-hit" data-station="bed" style="cursor:pointer">
+          <rect x="120" y="150" width="380" height="310" rx="28" fill="#FFD6EA" stroke="#FF5CA8" stroke-width="4" pointer-events="all"/>
+          <path d="M120 180 Q310 110 500 180" fill="#FF5CA8" stroke="#3B2840" stroke-width="3"/>
+          <rect x="148" y="330" width="324" height="122" rx="22" fill="#FFF8F0" stroke="#3B2840" stroke-width="3"/>
+          <rect x="172" y="302" width="110" height="44" rx="16" fill="#C5A3FF" stroke="#3B2840" stroke-width="2.4"/>
+        </g>
         <!-- Pink vanity mirror -->
-        <ellipse cx="670" cy="240" rx="76" ry="92" fill="#E8FAFF" stroke="#FF5CA8" stroke-width="10"/>
-        <rect x="576" y="352" width="188" height="96" rx="16" fill="#FFD6EA" stroke="#3B2840" stroke-width="3"/>
+        <g class="station-hit" data-station="vanity" style="cursor:pointer">
+          <rect x="570" y="146" width="200" height="304" rx="20" fill="transparent" pointer-events="all"/>
+          <ellipse cx="670" cy="240" rx="76" ry="92" fill="#E8FAFF" stroke="#FF5CA8" stroke-width="10"/>
+          <rect x="576" y="352" width="188" height="96" rx="16" fill="#FFD6EA" stroke="#3B2840" stroke-width="3"/>
+        </g>
         <!-- Nursery Corner: Crib + Changing Table -->
         <g class="station-hit" data-station="nursery_corner" style="cursor:pointer">
           <rect x="940" y="294" width="240" height="168" rx="22" fill="#FFF8F0" stroke="#FF5CA8" stroke-width="5"/>
@@ -289,6 +298,10 @@ export function furnitureSvg(roomId, state = {}) {
           <rect x="210" y="214" width="96" height="86" rx="14" fill="#3B2840"/>
           <circle cx="258" cy="192" r="14" fill="#7CE0B8" stroke="#FFF8F0" stroke-width="3"/>
           <text x="258" y="274" text-anchor="middle" font-size="36">☕</text>
+        </g>
+        <!-- Counter Toppings -->
+        <g class="station-hit" data-station="counter_toppings" style="cursor:pointer">
+          <rect x="440" y="290" width="320" height="165" rx="18" fill="transparent" pointer-events="all"/>
         </g>
         <!-- Date Table for Ken Romance -->
         <g class="station-hit" data-station="date_table" style="cursor:pointer">
@@ -348,6 +361,10 @@ export function furnitureSvg(roomId, state = {}) {
         <rect x="350" y="54" width="280" height="200" rx="40" fill="#B8EEFA" stroke="#FFF8F0" stroke-width="10"/>
         ${dec.has("snowflakes") ? `<text x="490" y="145" text-anchor="middle" font-size="38">❄️ ❄️ ❄️</text>` : ""}
         ${state.santaActive ? `<text x="490" y="218" text-anchor="middle" font-size="54">🎅🎁✨</text>` : ""}
+        <!-- Cozy Hearth / Fireplace -->
+        <g class="station-hit" data-station="fireplace" style="cursor:pointer">
+          <rect x="385" y="275" width="215" height="185" rx="20" fill="transparent" pointer-events="all"/>
+        </g>
         <!-- Christmas Tree -->
         <g class="station-hit" data-station="tree_spot" style="cursor:pointer">
           ${dec.has("christmas_tree") ? `
@@ -424,10 +441,15 @@ export function furnitureSvg(roomId, state = {}) {
           <rect x="570" y="236" width="290" height="190" rx="12" fill="#FFF8F0" opacity="0.55" stroke="#3B2840" stroke-width="6"/>
           <text x="715" y="346" text-anchor="middle" font-size="48">⚽🥅</text>
         </g>
-        <!-- Baseball / Softball Diamond -->
+        <!-- Baseball Diamond -->
         <g class="station-hit" data-station="baseball" style="cursor:pointer">
-          <polygon points="1160,290 1320,390 1160,480 1000,390" fill="#7CE0B8" stroke="#FFF8F0" stroke-width="6"/>
-          <text x="1160" y="402" text-anchor="middle" font-size="44">⚾🥎</text>
+          <polygon points="1115,290 1245,390 1115,480 985,390" fill="#7CE0B8" stroke="#FFF8F0" stroke-width="6" pointer-events="all"/>
+          <text x="1115" y="402" text-anchor="middle" font-size="42">⚾</text>
+        </g>
+        <!-- Softball Zone -->
+        <g class="station-hit" data-station="softball" style="cursor:pointer">
+          <rect x="1250" y="270" width="180" height="210" rx="24" fill="transparent" pointer-events="all"/>
+          <text x="1340" y="395" text-anchor="middle" font-size="40">🥎</text>
         </g>
       `;
     default:

@@ -27,6 +27,7 @@ const CORE_ASSETS = [
   "./src/engine.js",
   "./src/features.js",
   "./src/locomotion.js",
+  "./src/animations.js",
   "./src/storage.js",
   "./src/audio.js",
   "./src/art.js",

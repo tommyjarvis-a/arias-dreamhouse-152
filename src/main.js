@@ -81,6 +81,7 @@ import {
   objectInteractionAnchor,
   dollInteractionAnchor
 } from "./locomotion.js";
+import { createAnimationEngine } from "./animations.js";
 import {
   listDrawings,
   loadHouseAsync,
@@ -682,7 +683,7 @@ function drawDollhouseShell() {
   // cutaway floor slabs
   drawCutawaySlab(shell, 620, "3F");
   drawCutawaySlab(shell, 1240, "2F");
-  drawGroundCrossSection(shell, 1880, "1F", SHELL.left - SHELL.wall, SHELL.right + SHELL.wall);
+  drawCutawaySlab(shell, 1880, "1F");
   drawBaseAndYard(shell);
   drawGroundCrossSection(shell, SHELL.outBottom, null, SHELL.shaftL - 30, SHELL.right + SHELL.wall + 30);
   // basement foundation (cinder-block texture) under the outdoor ground cutaway
@@ -891,6 +892,9 @@ function setActiveDoll(dollId) {
 }
 
 function cancelWalk() {
+  if (state.walk && state.walk.dollId && typeof animEngine !== "undefined") {
+    animEngine.cancelBeat(state.walk.dollId);
+  }
   if (!state.walk) return;
   if (state.walkRaf) cancelAnimationFrame(state.walkRaf);
   state.walkRaf = 0;
@@ -900,6 +904,186 @@ function cancelWalk() {
   state.walk.targetId = null;
   state.walk.arrivedAction = null;
 }
+
+// ---------------------------------------------------------------- In-World Object Interaction Animation Engine
+let animToneCtx = null;
+function playAnimTone(kind) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!animToneCtx) animToneCtx = new AC();
+    if (animToneCtx.state === "suspended") animToneCtx.resume().catch(() => {});
+    const now = animToneCtx.currentTime;
+    const osc = animToneCtx.createOscillator();
+    const gain = animToneCtx.createGain();
+    osc.connect(gain);
+    gain.connect(animToneCtx.destination);
+    if (kind === "slide") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(320, now + 0.45);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.start(now); osc.stop(now + 0.5);
+    } else if (kind === "lullaby") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.16);
+      osc.frequency.setValueAtTime(783.99, now + 0.32);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.start(now); osc.stop(now + 0.58);
+    } else if (kind === "beep") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1174, now + 0.12);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now); osc.stop(now + 0.3);
+    } else if (kind === "squeak") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(720, now);
+      osc.frequency.exponentialRampToValueAtTime(1280, now + 0.12);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now); osc.stop(now + 0.18);
+    } else {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(580, now + 0.14);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now); osc.stop(now + 0.2);
+    }
+  } catch {}
+}
+
+function getDollNodeInRoom(roomId, dollId) {
+  const rs = state.house && state.house.rooms && state.house.rooms[roomId];
+  if (!rs) return null;
+  const item = rs.items.find((it) => it.id === dollId);
+  if (!item) return null;
+  return document.querySelector(`[data-room-id="${roomId}"] .item-group[data-uid="${item.uid}"]`);
+}
+
+function setDollPoseVisual(roomId, dollId, pose) {
+  const rs = state.house && state.house.rooms && state.house.rooms[roomId];
+  if (!rs) return;
+  const item = rs.items.find((it) => it.id === dollId);
+  const node = item && document.querySelector(`[data-room-id="${roomId}"] .item-group[data-uid="${item.uid}"]`);
+  if (!node) return;
+  const bob = node.querySelector(".doll-bob");
+  const face = node.querySelector(".doll-facing");
+  if (face) face.setAttribute("class", "doll-facing pose-" + pose);
+  if (bob) {
+    bob.setAttribute("data-pose", pose);
+    const held = [...bob.querySelectorAll(".held-prop")];
+    if (state.artReady && isDollId(item.id)) {
+      bob.innerHTML = spriteMarkup(item, pose);
+    }
+    for (const h of held) bob.appendChild(h);
+  }
+}
+
+function setDollPosVisual(roomId, dollId, x, y, opts = {}) {
+  const def = roomById(state.data, roomId);
+  const node = getDollNodeInRoom(roomId, dollId);
+  if (!def || !node) return;
+  node.setAttribute("transform", `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+  node.setAttribute("data-foot-y", String(Math.round(y)));
+  node.setAttribute("data-z", String(depthZIndex(y)));
+  node.style.zIndex = String(depthZIndex(y));
+  if (opts.facing != null) {
+    const face = node.querySelector(".doll-facing");
+    if (face) face.setAttribute("transform", `scale(${opts.facing < 0 ? -1 : 1}, 1)`);
+  }
+  const dg = node.querySelector(".depth-scale");
+  if (dg) {
+    const sc = opts.scale != null ? opts.scale : depthScale(def, y);
+    dg.setAttribute("data-depth-scale", sc.toFixed(3));
+    dg.setAttribute("transform", `scale(${sc.toFixed(3)})`);
+  }
+  const layer = document.querySelector(`[data-room-id="${roomId}"] .layer-items`);
+  if (layer) resortDepth(layer);
+}
+
+function restoreDollVisual(roomId, dollId, exitY) {
+  const def = roomById(state.data, roomId);
+  const rs = state.house && state.house.rooms && state.house.rooms[roomId];
+  if (!def || !rs) return;
+  const item = rs.items.find((it) => it.id === dollId);
+  if (!item) return;
+  if (Number.isFinite(exitY)) {
+    const clamped = clampToFloorBand(def, item.x, exitY);
+    item.x = clamped.x;
+    item.y = clamped.y;
+  }
+  setDollPoseVisual(roomId, dollId, "idle");
+  setDollPosVisual(roomId, dollId, item.x, item.y);
+  if (state.walk && state.walk.dollId === dollId && state.walk.roomId === roomId && state.walk.phase !== "walking") {
+    state.walk.x = item.x;
+    state.walk.y = item.y;
+    state.walk.anim = "idle";
+    state.walk.phase = "idle";
+  }
+}
+
+const animEngine = createAnimationEngine({
+  setDollPose: setDollPoseVisual,
+  setDollPos: setDollPosVisual,
+  restoreDoll: restoreDollVisual,
+  playSfx: (name) => audio.play(name),
+  playTone: playAnimTone,
+  celebrate: (text, ms) => showCelebration(text, ms),
+  getDollNode: getDollNodeInRoom,
+  getDollItem: (roomId, dollId) => {
+    const rs = state.house && state.house.rooms && state.house.rooms[roomId];
+    return rs ? rs.items.find((it) => it.id === dollId) || null : null;
+  },
+  getRoomDolls: (roomId) => {
+    const rs = state.house && state.house.rooms && state.house.rooms[roomId];
+    return rs ? rs.items.filter((it) => isDollId(it.id)) : [];
+  },
+  getRoomItems: (roomId) => {
+    const rs = state.house && state.house.rooms && state.house.rooms[roomId];
+    return rs ? rs.items : [];
+  }
+});
+
+function ensureDollForRoom(roomId) {
+  let doll = activeDollInRoom(roomId);
+  if (doll) return doll;
+  const def = roomById(state.data, roomId);
+  if (!def) return null;
+  const want = state.house.activeDollId || "aria";
+  const pick = (CAST_IDS.includes(want) && !(want === "baby" && !babyIsBorn(state.house)) && !isStowed(state.house, want)) ? want : "aria";
+  const spot = floorSpotForSummon(def);
+  const brought = bringDollToRoom(state.house, state.data, pick, roomId, spot.x, spot.y);
+  if (brought && brought.ok) {
+    state.house.activeDollId = pick;
+    for (const rid of Object.keys(state.house.rooms)) refreshRoom(rid);
+    syncWalkToActiveDoll();
+    persist();
+    return activeDollInRoom(roomId);
+  }
+  return null;
+}
+
+function runSportInWorld(sportId) {
+  const roomId = "sports_zone";
+  const doll = ensureDollForRoom(roomId);
+  const dollId = doll ? doll.id : (state.house.activeDollId || "aria");
+  state.sports = createSportsState(sportId);
+  animEngine.playSportInWorld(roomId, dollId, sportId, () => {
+    const res = attemptSport(state.house, state.sports, 0.85);
+    if (res.scored) {
+      showCelebration("🎉 🪙 +1");
+      persist();
+      updateHud();
+    }
+  });
+}
+
 
 function syncWalkToActiveDoll() {
   const roomId = state.house.currentRoom;
@@ -1006,7 +1190,7 @@ function drawItem(parent, room, item) {
     const ds = dScale || 1;
     const minWorld = 56 / (sc * ds);
     const figH = 220 * castScale(item.id);
-    const hw = Math.max(figH * 0.42, minWorld / 2);
+    const hw = Math.max(figH * 0.28, minWorld / 2);
     const hh = Math.max(figH + 8, minWorld);
     el("rect", {
       x: (-hw).toFixed(1), y: (-hh).toFixed(1), width: (hw * 2).toFixed(1), height: hh.toFixed(1),
@@ -1120,10 +1304,8 @@ function visibleBandY(rect) {
 // Slim cutaway thickness (CSS px) above and below the active room.
 // Distance (CSS px) from the room edge to the outer edge of the cutaway above/below.
 function frameBandsPx(def) {
-  const top = def.floor === "floor_3" ? SHELL_PX.roof
-    : def.floor === "outdoor" ? SHELL_PX.ground * 0.12
-    : SHELL_PX.floor / 2;
-  const bot = (def.floor === "floor_1" || def.floor === "outdoor") ? SHELL_PX.ground * 0.88 : SHELL_PX.floor / 2;
+  const top = def.floor === "floor_3" ? SHELL_PX.roof : SHELL_PX.floor / 2;
+  const bot = def.floor === "outdoor" ? SHELL_PX.ground * 0.88 : SHELL_PX.floor / 2;
   return { top, bot };
 }
 
@@ -1211,6 +1393,7 @@ function applyCamera() {
 function goToRoom(roomId, animate = true) {
   const def = roomById(state.data, roomId);
   if (!def) return;
+  animEngine.cancelAllBeats();
   state.house.currentRoom = def.id;
   if (state.walk) cancelWalk();
   syncWalkToActiveDoll();
@@ -1304,58 +1487,151 @@ function panOrRoom(delta) {
   panFloor(delta);
 }
 
-// ---------------------------------------------------------------- Station Interactions (All 9 Features)
+// ---------------------------------------------------------------- Station Interactions (All 9 Features + 17 Props + Decor)
 function onStationTap(roomId, station) {
   audio.play("ui.tap");
-  if (station === "shop_shelf") { openShop(); return; }
-  if (station === "outdoor_door") { goToRoom("playground", true); return; }
-  if (station === "easel") { openEasel(); return; }
+  const doll = activeDollInRoom(roomId);
+  const dollId = doll ? doll.id : (state.house.activeDollId || "aria");
+
+  // Living Room
+  if (station === "sofa") { return animEngine.playSofaSit(roomId, dollId); }
+  if (station === "dance_spot") { return animEngine.playDanceSpot(roomId, dollId); }
+  if (station === "shop_shelf") { openShop(); return false; }
+  if (station === "outdoor_door") { goToRoom("playground", true); return true; }
+
+  // Bedroom + Nursery
+  if (station === "bed") { return animEngine.playBedSleep(roomId, dollId); }
+  if (station === "vanity") { return animEngine.playVanityAdmire(roomId, dollId); }
+  if (station === "nursery_corner") { return animEngine.playNurseryCrib(roomId, dollId); }
+  if (station === "baby_changing_table") { return animEngine.playBabyCare(roomId, dollId, "diaper"); }
+
+  // Coffee Shop
   if (station === "keurig") {
     brewCoffee(state.coffee);
-    audio.play(SPECIALTY_SFX.keurigBrew);
     showCelebration("☕✨");
     renderStationDock();
-    return;
+    return animEngine.playKeurigBrew(roomId, dollId);
+  }
+  if (station === "counter_toppings") {
+    if (state.coffee.stage === "idle") brewCoffee(state.coffee);
+    addCoffeeTopping(state.coffee, "whipped");
+    renderStationDock();
+    return animEngine.playCoffeeProp(roomId, dollId, "whipped-cream");
+  }
+  if (station === "coffee-cup" || station === "cream-jug" || station === "sugar-bowl" || station === "whipped-cream") {
+    return animEngine.playCoffeeProp(roomId, dollId, station);
   }
   if (station === "date_table") {
-    state.coffee.isKenDate = true;
-    showCelebration("💖☕");
+    const canRom = activeDollCanRomance();
+    if (canRom) state.coffee.isKenDate = true;
+    showCelebration(canRom ? "💖☕" : "☕✨");
     renderStationDock();
-    return;
+    return animEngine.playCafeDateTable(roomId, dollId, canRom);
   }
+
+  // Flower Shop
   if (station === "flower_buckets") {
     pickFlowerStem(state.flower, "pink");
     renderStationDock();
-    return;
+    return animEngine.playFlowerAction(roomId, dollId, "pick");
   }
-  if (station === "wrapping_table") {
+  if (station === "wrapping_table" || station === "bouquet-prop") {
+    if (!state.flower.stems.length) pickFlowerStem(state.flower, "pink");
     wrapBouquet(state.flower);
+    showCelebration("💐🎀");
     renderStationDock();
-    return;
+    return animEngine.playFlowerAction(roomId, dollId, "wrap");
   }
+  if (station === "watering-can") {
+    return animEngine.playFlowerAction(roomId, dollId, "water");
+  }
+
+  // Art Room
+  if (station === "easel") {
+    return animEngine.playArtBrush(roomId, dollId, () => openEasel());
+  }
+  if (station === "paint-palette") {
+    return animEngine.playArtBrush(roomId, dollId, null);
+  }
+
+  // Winter Room
   if (station === "tree_spot") {
     toggleWinterDecor(state.house, "lights");
     persist();
     refreshRoom("winter_room");
     renderStationDock();
-    return;
+    animEngine.emit("winter_room", "sparkles", 200, 260, { count: 8 });
+    return false;
   }
   if (station === "snowman_spot") {
-    toggleWinterDecor(state.house, "snowball_bottom");
-    toggleWinterDecor(state.house, "snowball_middle");
-    persist();
-    refreshRoom("winter_room");
-    renderStationDock();
-    return;
+    const hadSnowman = ((state.house.winter && state.house.winter.decorations) || []).includes("snowball_middle");
+    if (!hadSnowman) {
+      toggleWinterDecor(state.house, "snowball_bottom");
+      toggleWinterDecor(state.house, "snowball_middle");
+      persist();
+      refreshRoom("winter_room");
+      renderStationDock();
+    }
+    return animEngine.playWinterSnow("winter_room", dollId, hadSnowman);
   }
-  if (station === "slide" || station === "swings" || station === "sandbox" || station === "seesaw") {
-    const res = playOnEquipment(station, "aria");
+  if (station === "fireplace") {
+    return animEngine.playFireplace(roomId, dollId);
+  }
+  if (station === "gift-box") {
+    return animEngine.playGiftOpen(roomId, dollId);
+  }
+
+  // Doctor's Office
+  if (station === "checkup_table" || station === "baby_checkup_table") {
+    return animEngine.playDoctorCheckup(roomId, dollId, null);
+  }
+  if (station === "stethoscope-prop" || station === "thermometer-prop" || station === "bandage-prop") {
+    return animEngine.playDoctorCheckup(roomId, dollId, station);
+  }
+
+  // Playground
+  if (station === "swings") {
+    const res = playOnEquipment("swings", dollId);
     showCelebration(res.emoji + " 🎉");
-    return;
+    return animEngine.playSwing(roomId, dollId, false);
   }
-  if (station === "basketball" || station === "soccer" || station === "baseball") {
-    openSports(station);
+  if (station === "baby_swing") {
+    const who = (state.house.rooms[roomId] && state.house.rooms[roomId].items.find((i) => i.id === "baby")) ? "baby" : dollId;
+    const res = playOnEquipment("baby_swing", who);
+    showCelebration(res.emoji + " 🎉");
+    return animEngine.playSwing(roomId, who, true);
   }
+  if (station === "slide") {
+    const res = playOnEquipment("slide", dollId);
+    showCelebration(res.emoji + " 🎉");
+    return animEngine.playSlide(roomId, dollId);
+  }
+  if (station === "sandbox" || station === "sand-bucket") {
+    const res = playOnEquipment("sandbox", dollId);
+    showCelebration(res.emoji + " 🎉");
+    return animEngine.playSandbox(roomId, dollId);
+  }
+  if (station === "seesaw") {
+    const res = playOnEquipment("seesaw", dollId);
+    showCelebration(res.emoji + " 🎉");
+    return animEngine.playSeesaw(roomId, dollId);
+  }
+  if (station === "beach-ball") {
+    return animEngine.playBeachBall(roomId, dollId);
+  }
+
+  // Sports Zone — real in-world parabolic animations!
+  if (station === "basketball" || station === "basketball-prop") { runSportInWorld("basketball"); return true; }
+  if (station === "soccer" || station === "soccer-ball") { runSportInWorld("soccer"); return true; }
+  if (station === "baseball" || station === "baseball-bat") { runSportInWorld("baseball"); return true; }
+  if (station === "softball") { runSportInWorld("softball"); return true; }
+
+  // Props & Shared Decor
+  if (station === "teddy-bear") { return animEngine.playTeddyHug(roomId, dollId); }
+  const rs = state.house.rooms[roomId];
+  const decorItem = rs && rs.items.find((it) => it.id === station);
+  if (decorItem) { return animEngine.playDecorMicroBeat(roomId, dollId, station, decorItem); }
+  return false;
 }
 
 function renderStationDock() {
@@ -1476,6 +1752,7 @@ function runStorkSequence() {
     audio.play(SPECIALTY_SFX.babyGiggle);
     showCelebration("🕊️✨👶🛏️", 2800);
     goToRoom("bedroom", true);
+    setTimeout(() => animEngine.playStorkDelivery("bedroom"), 120);
   }
   renderStationDock();
 }
@@ -1514,6 +1791,9 @@ function handleBabyCare(action) {
   persist();
   refreshRoom("bedroom");
   updateHud();
+  const careId = (activeDollInRoom("bedroom") && activeDollInRoom("bedroom").id) || "aria";
+  if (action === "crib") animEngine.playNurseryCrib("bedroom", careId);
+  else animEngine.playBabyCare("bedroom", careId, action);
   if (res.ok) {
     audio.play(action === "bottle" ? SPECIALTY_SFX.babyBottle : SPECIALTY_SFX.babyGiggle);
     showCelebration("👶💖✨");
@@ -1722,6 +2002,7 @@ function renderWinterDock(dock) {
     refreshRoom("winter_room");
     audio.play(SPECIALTY_SFX.santaSleighBells);
     audio.setSantaVisit(true);
+    animEngine.playSantaArrival("winter_room");
     showCelebration("🎅✨ " + res.giftIcon, 2600);
     renderStationDock();
   }, santaCls));
@@ -1734,10 +2015,8 @@ function renderPlaygroundDock(dock) {
   pill.setAttribute("data-testid", "playground-dock");
   for (const eq of PLAYGROUND_EQUIPMENT) {
     pill.appendChild(btn(eq.icon, "playground-" + eq.id, () => {
-      const charId = eq.id === "baby_swing" ? "baby" : "aria";
-      const res = playOnEquipment(eq.id, charId);
-      audio.play("sparkle.cue");
-      showCelebration(res.emoji + " 😆✨");
+      ensureDollForRoom("playground");
+      onStationTap("playground", eq.id);
     }));
   }
   dock.appendChild(pill);
@@ -1748,7 +2027,7 @@ function renderSportsDock(dock) {
   pill.className = "station-pill";
   pill.setAttribute("data-testid", "sports-dock");
   for (const sp of SPORTS_GAMES) {
-    pill.appendChild(btn(sp.icon, "sport-" + sp.id, () => openSports(sp.id)));
+    pill.appendChild(btn(sp.icon, "sport-" + sp.id, () => runSportInWorld(sp.id)));
   }
   dock.appendChild(pill);
 }
@@ -1928,6 +2207,7 @@ async function onGalleryFrameTap(frameId) {
 
 // ---------------------------------------------------------------- Edit Mode (4-Tab Tray + Undo/Eraser/Trash)
 function setMode(mode, sound = true) {
+  animEngine.cancelAllBeats();
   { const t = $("#doll-drawer-tab"); if (t) { if (mode === "edit") { closeDollDrawerSafe(); t.hidden = true; } else if ($("#doll-drawer") && $("#doll-drawer").hidden) t.hidden = false; } }
   state.house.mode = mode === "edit" ? "edit" : "play";
   document.body.dataset.mode = state.house.mode;
@@ -2267,14 +2547,18 @@ function onWalkArrived() {
   if (intent === "object" && targetId) {
     state.walk.anim = "interact";
     applyWalkTransform();
-    audio.play("sparkle.cue");
-    const room = roomById(state.data, roomId);
-    if (room) burst(room, state.walk.x, state.walk.y - 40, "✨");
-    onStationTap(roomId, targetId);
-    setTimeout(() => {
+    const handled = onStationTap(roomId, targetId);
+    if (!handled) {
+      audio.play("sparkle.cue");
+      const room = roomById(state.data, roomId);
+      if (room) animEngine.emit(roomId, "sparkles", state.walk.x, state.walk.y - 60);
+      setTimeout(() => {
+        finishInteraction(state.walk);
+        applyWalkTransform();
+      }, 700);
+    } else {
       finishInteraction(state.walk);
-      applyWalkTransform();
-    }, 700);
+    }
   } else if (intent === "doll" && targetId) {
     const social = state.walk.arrivedAction || (targetId === "partner_ken" ? "hug" : "wave");
     state.walk.anim = social;
@@ -2297,6 +2581,9 @@ function onWalkArrived() {
     } else if (targetId === "baby") {
       audio.play("sfx_baby_giggle_chime");
       showCelebration("👶💖");
+    } else if (targetId === "sunny" || targetId === "peaches") {
+      animEngine.playPetInteraction(roomId, state.walk.dollId || "aria", targetId);
+      showCelebration("🐾💖");
     } else {
       audio.play("ui.tap");
       showCelebration("👋💖");
@@ -2363,7 +2650,7 @@ function handlePlayTapInner(e, pressed) {
   }
   if (e.target.closest && e.target.closest(".gallery-frame")) return;
 
-  let stationEl = e.target.closest && e.target.closest(".station-hit");
+  let stationEl = (pressed && pressed.dollUid) ? null : (e.target.closest && e.target.closest(".station-hit"));
   // Use the station captured on pointerdown if the finger lifted just off it.
   const pressedStation = pressed && pressed.station ? pressed.station : (state.pressStationDown || null);
   if (!stationEl && pressedStation && !(pressed && pressed.dollUid)) {
@@ -2691,7 +2978,7 @@ function onPointerUp(e) {
   const lx = w.x - hitRoom.rect.x;
   const ly = w.y - hitRoom.rect.y;
   if (d.type === "swatch") {
-    const surf = d.surface === "wallpaper" ? "wallpaper" : (surfaceAt(hitRoom, lx, ly) || d.surface);
+    const surf = d.surface || surfaceAt(hitRoom, lx, ly);
     pushUndo(hitRoom.id);
     paintSurface(state.house, state.data, hitRoom.id, surf, d.id);
     persist();
@@ -2898,6 +3185,8 @@ function exposeDebug() {
         dollNames: Object.freeze({ ...sanitizeDollNames(state.house.dollNames) }),
         activeDollId: state.house.activeDollId || "aria",
         walkState: Object.freeze({ ...state.walk }),
+        activeBeats: [...animEngine.activeBeats.keys()],
+        animEngine,
         placedItems: Object.freeze(placed.map((p) => Object.freeze(p))),
         activeDrag: state.drag ? Object.freeze({ type: state.drag.type, id: state.drag.itemId || state.drag.id }) : null,
         audioUnlocked: audio.unlocked,
