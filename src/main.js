@@ -79,7 +79,7 @@ import {
 import { AudioManager } from "./audio.js";
 import { furnitureSvg, itemSvg, patternDefs } from "./art.js";
 
-const VERSION_FALLBACK = "0.2.0-v1core";
+const VERSION_FALLBACK = "1.0.0";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 const SVG_NS = "http://www.w3.org/2000/svg";
 

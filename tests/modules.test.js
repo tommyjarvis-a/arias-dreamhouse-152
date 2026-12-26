@@ -339,7 +339,7 @@ test("sw: versioned two-tier caches, precache list resolves to real files", asyn
   let p;
   listeners.install({ waitUntil: (x) => { p = x; } });
   await p;
-  const cached = [...stores.get(shell[1] + "0.2.0-v1core").keys()];
+  const cached = [...stores.get(shell[1] + "1.0.0").keys()];
   assert.ok(cached.includes("./index.html"));
   for (const u of cached) {
     const rel = u === "./" ? "index.html" : u.replace(/^\.\//, "");
@@ -349,11 +349,11 @@ test("sw: versioned two-tier caches, precache list resolves to real files", asyn
 
 test("sw: activate prunes old dreamhouse caches and keeps current ones", async () => {
   const { listeners, stores } = loadSw();
-  for (const n of ["dreamhouse152-v0.1.0", "dreamhouse152-runtime-v0.1.0", "dreamhouse-shell-v0", "dreamhouse152-shell-v0.2.0-v1core", "dreamhouse152-packs-v0.2.0-v1core", "other-cache"]) stores.set(n, new Map());
+  for (const n of ["dreamhouse152-v0.1.0", "dreamhouse152-runtime-v0.1.0", "dreamhouse-shell-v0", "dreamhouse152-shell-v1.0.0", "dreamhouse152-packs-v1.0.0", "other-cache"]) stores.set(n, new Map());
   let p;
   listeners.activate({ waitUntil: (x) => { p = x; } });
   await p;
-  assert.deepEqual([...stores.keys()].sort(), ["dreamhouse152-packs-v0.2.0-v1core", "dreamhouse152-shell-v0.2.0-v1core", "other-cache"]);
+  assert.deepEqual([...stores.keys()].sort(), ["dreamhouse152-packs-v1.0.0", "dreamhouse152-shell-v1.0.0", "other-cache"]);
 });
 
 test("sw: GET_CACHE_INFO replies, cross-origin and non-GET are ignored", async () => {
@@ -363,8 +363,8 @@ test("sw: GET_CACHE_INFO replies, cross-origin and non-GET are ignored", async (
   listeners.message({ data: { type: "GET_CACHE_INFO" }, ports: [{ postMessage: (m) => { reply = m; } }], waitUntil: (x) => { p = x; } });
   await p;
   assert.equal(reply.type, "CACHE_INFO");
-  assert.equal(reply.shell, "dreamhouse152-shell-v0.2.0-v1core");
-  assert.equal(reply.packs, "dreamhouse152-packs-v0.2.0-v1core");
+  assert.equal(reply.shell, "dreamhouse152-shell-v1.0.0");
+  assert.equal(reply.packs, "dreamhouse152-packs-v1.0.0");
   let responded = false;
   listeners.fetch({ request: { method: "GET", url: "https://cdn.example.com/x.js", headers: new Headers() }, respondWith: () => { responded = true; } });
   assert.equal(responded, false);
