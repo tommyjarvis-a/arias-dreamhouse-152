@@ -32,16 +32,16 @@ function dollSvg(opts) {
     : "";
   return `
     <ellipse cx="0" cy="0" rx="34" ry="10" fill="#3B2840" opacity="0.18"/>
-    <rect x="-15" y="-44" width="11" height="40" rx="5.5" fill="${skin}"/>
-    <rect x="4" y="-44" width="11" height="40" rx="5.5" fill="${skin}"/>
+    <g class="limb leg-l"><rect x="-15" y="-44" width="11" height="40" rx="5.5" fill="${skin}"/></g>
+    <g class="limb leg-r"><rect x="4" y="-44" width="11" height="40" rx="5.5" fill="${skin}"/></g>
     <ellipse cx="-10" cy="-3" rx="10" ry="6" fill="${accent}"/>
     <ellipse cx="10" cy="-3" rx="10" ry="6" fill="${accent}"/>
     ${hairBack}
     <path d="M-22 -120 L-34 -42 Q0 -30 34 -42 L22 -120 Z" fill="${dress}" stroke="#3B2840" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M-18 -118 Q0 -106 18 -118" fill="none" stroke="${accent}" stroke-width="4" stroke-linecap="round"/>
     ${bellyMarkup}
-    <rect x="-34" y="-116" width="13" height="42" rx="6.5" fill="${skin}" transform="rotate(14 -28 -114)"/>
-    <rect x="21" y="-116" width="13" height="42" rx="6.5" fill="${skin}" transform="rotate(-14 28 -114)"/>
+    <g class="limb arm-l"><rect x="-34" y="-116" width="13" height="42" rx="6.5" fill="${skin}" transform="rotate(14 -28 -114)"/></g>
+    <g class="limb arm-r"><rect x="21" y="-116" width="13" height="42" rx="6.5" fill="${skin}" transform="rotate(-14 28 -114)"/></g>
     <circle cx="0" cy="-154" r="30" fill="${skin}" stroke="#3B2840" stroke-width="2.5"/>
     <path d="M-30 -160 Q-16 -192 0 -184 Q18 -192 30 -160 Q14 -172 0 -168 Q-14 -172 -30 -160 Z" fill="${hair}"/>
     ${tiaraMarkup}
@@ -64,14 +64,14 @@ export function itemSvg(id, opts = {}) {
     case "partner_ken":
       return `
         <ellipse cx="0" cy="0" rx="34" ry="10" fill="#3B2840" opacity="0.18"/>
-        <rect x="-16" y="-58" width="13" height="54" rx="6" fill="#5B7DB1" stroke="#3B2840" stroke-width="2"/>
-        <rect x="3" y="-58" width="13" height="54" rx="6" fill="#5B7DB1" stroke="#3B2840" stroke-width="2"/>
+        <g class="limb leg-l"><rect x="-16" y="-58" width="13" height="54" rx="6" fill="#5B7DB1" stroke="#3B2840" stroke-width="2"/></g>
+        <g class="limb leg-r"><rect x="3" y="-58" width="13" height="54" rx="6" fill="#5B7DB1" stroke="#3B2840" stroke-width="2"/></g>
         <ellipse cx="-10" cy="-3" rx="11" ry="6" fill="#FFF8F0" stroke="#3B2840" stroke-width="2"/>
         <ellipse cx="10" cy="-3" rx="11" ry="6" fill="#FFF8F0" stroke="#3B2840" stroke-width="2"/>
         <rect x="-24" y="-124" width="48" height="70" rx="14" fill="#5CD4E8" stroke="#3B2840" stroke-width="2.5"/>
         <path d="M-12 -124 L0 -106 L12 -124" fill="#FFF8F0"/>
-        <rect x="-35" y="-118" width="13" height="44" rx="6.5" fill="#F2BE9C" transform="rotate(10 -29 -116)"/>
-        <rect x="22" y="-118" width="13" height="44" rx="6.5" fill="#F2BE9C" transform="rotate(-10 29 -116)"/>
+        <g class="limb arm-l"><rect x="-35" y="-118" width="13" height="44" rx="6.5" fill="#F2BE9C" transform="rotate(10 -29 -116)"/></g>
+        <g class="limb arm-r"><rect x="22" y="-118" width="13" height="44" rx="6.5" fill="#F2BE9C" transform="rotate(-10 29 -116)"/></g>
         <circle cx="0" cy="-156" r="30" fill="#F2BE9C" stroke="#3B2840" stroke-width="2.5"/>
         <path d="M-30 -162 Q-20 -198 4 -194 Q28 -192 31 -162 Q12 -176 -6 -170 Q-20 -174 -30 -162 Z" fill="#D99B43" stroke="#3B2840" stroke-width="2"/>
         ${face(0, -154, 1.05)}

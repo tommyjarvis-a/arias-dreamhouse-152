@@ -43,7 +43,9 @@ export function defaultV1Fields() {
     drawings: [],
     story: { hearts: 0, stage: "friendship", baby: { present: false, need: "none" } },
     winter: { decorations: ["christmas_tree"], santaActive: false },
-    settings: { audio: true, music: true, volume: 0.8, sandboxUnlockAll: false, santaDecemberHighlight: true }
+    settings: { audio: true, music: true, volume: 0.8, sandboxUnlockAll: false, santaDecemberHighlight: true },
+    activeDollId: "aria",
+    dollNames: { aria: "Aria", maya: "Maya", leo: "Leo", sofia: "Sofia", partner_ken: "Ken", baby: "Baby", sunny: "Sunny", peaches: "Peaches" }
   };
 }
 

@@ -262,4 +262,122 @@ test("shop shelf respects cash balance, unlocks forever, and honors sandboxUnloc
   assert.equal(isItemUnlocked(house, "shop_furniture_lounger"), true);
 });
 
+import {
+  WALK_SPEED,
+  besideTarget,
+  createWalkState,
+  displayName,
+  facingFor,
+  nextSocialAction,
+  sanitizeDollNames,
+  spritePaths,
+  startWalk,
+  stepWalk
+} from "../src/locomotion.js";
+import * as storage from "../src/storage.js";
+import { resetRoom as engineResetRoom } from "../src/engine.js";
+
+test("tap-to-walk walks to floor, flips facing, and arrives idle", () => {
+  const walk = createWalkState("aria", 520, 545);
+  startWalk(walk, { x: 220, y: 545, intent: "floor" });
+  assert.equal(walk.phase, "walking");
+  assert.equal(walk.facing, -1);
+  assert.equal(walk.intent, "floor");
+  let guard = 0;
+  let arrived = false;
+  while (walk.phase === "walking" && guard++ < 400) {
+    arrived = stepWalk(walk, 1 / 60).arrived;
+  }
+  assert.equal(arrived, true);
+  assert.equal(walk.x, 220);
+  assert.equal(walk.phase, "idle");
+  startWalk(walk, { x: 900, y: 545, intent: "floor" });
+  assert.equal(walk.facing, 1);
+});
+
+test("tap-to-walk to object and to doll ends in interaction", () => {
+  const walk = createWalkState("aria", 400, 545);
+  startWalk(walk, { x: 300, y: 530, intent: "object", targetId: "keurig" });
+  assert.equal(walk.phase, "walking");
+  assert.equal(walk.targetId, "keurig");
+  let guard = 0;
+  while (walk.phase === "walking" && guard++ < 400) stepWalk(walk, 1 / 60);
+  assert.equal(walk.phase, "interacting");
+  assert.equal(walk.anim, "interact");
+
+  const social = createWalkState("aria", 520, 545);
+  startWalk(social, { x: 680, y: 545, intent: "doll", targetId: "partner_ken", anim: "hug" });
+  assert.equal(social.facing, 1);
+  guard = 0;
+  while (social.phase === "walking" && guard++ < 400) stepWalk(social, 1 / 60);
+  assert.equal(social.phase, "interacting");
+  assert.equal(social.anim, "hug");
+  assert.equal(facingFor(100, 40, 1), -1);
+});
+
+test("designer sprite paths match locked character contract", () => {
+  const aria = spritePaths("aria");
+  assert.equal(aria.fallback, "assets/characters/aria.webp");
+  assert.equal(aria.walkSheet, "assets/characters/aria/walk_sheet.webp");
+  assert.equal(aria.idle, "assets/characters/aria/idle.webp");
+  assert.deepEqual(aria.anchor, [0.5, 1]);
+  const belly = spritePaths("aria", { belly: true });
+  assert.equal(belly.idle, "assets/characters/aria/belly_idle.webp");
+  assert.equal(belly.walkSheet, "assets/characters/aria/belly_walk_sheet.webp");
+  assert.equal(belly.happy, "assets/characters/aria/belly_happy.webp");
+  assert.equal(spritePaths("stork").flySheet, "assets/characters/stork/fly_sheet.webp");
+  assert.equal(spritePaths("baby").sleep, "assets/characters/baby/sleep.webp");
+  assert.equal(spritePaths("sunny").walkSheetSize.h, 512);
+});
+
+test("doll renaming persists across save, load, and room reset", () => {
+  const store = memStorage();
+  const house = storage.loadHouse(data, store);
+  house.dollNames = sanitizeDollNames({ aria: "Star", partner: "Milo", baby: "Pip" });
+  assert.equal(displayName(house.dollNames, "aria"), "Star");
+  assert.equal(displayName(house.dollNames, "partner_ken"), "Milo");
+  assert.equal(storage.saveHouse(house, store), true);
+  const loaded = storage.loadHouse(data, store);
+  assert.equal(loaded.dollNames.aria, "Star");
+  assert.equal(loaded.dollNames.partner_ken, "Milo");
+  assert.equal(loaded.dollNames.baby, "Pip");
+  const reset = storage.resetRoom("living_room", data, store);
+  assert.equal(reset.ok, true);
+  const after = storage.loadHouse(data, store);
+  assert.equal(after.dollNames.aria, "Star");
+  assert.equal(after.dollNames.partner_ken, "Milo");
+  assert.equal(after.dollNames.baby, "Pip");
+  engineResetRoom(after, data, "bedroom");
+  assert.equal(after.dollNames.aria, "Star");
+});
+
+test("interaction contract: speed, social spacing, name rules, active doll", () => {
+  assert.equal(WALK_SPEED, 220);
+  assert.equal(besideTarget(100, 400), 290);
+  assert.equal(besideTarget(500, 400), 510);
+  const cycle = {};
+  assert.deepEqual([
+    nextSocialAction(cycle, "maya"),
+    nextSocialAction(cycle, "maya"),
+    nextSocialAction(cycle, "maya"),
+    nextSocialAction(cycle, "maya"),
+    nextSocialAction(cycle, "maya")
+  ], ["wave", "chat", "hug", "play", "wave"]);
+  const names = sanitizeDollNames({ aria: "   ", maya: "  Daisy  Rose  ", leo: "ABCDEFGHIJKLMNOPQR", unknown: "Nope" });
+  assert.equal(names.aria, "Aria");
+  assert.equal(names.maya, "Daisy Rose");
+  assert.equal(Array.from(names.leo).length, 16);
+  assert.equal(names.unknown, undefined);
+  assert.equal(names.partner_ken, "Ken");
+  const store = memStorage();
+  const house = storage.loadHouse(data, store);
+  assert.equal(house.activeDollId, "aria");
+  house.activeDollId = "maya";
+  house.dollNames = sanitizeDollNames({ sofia: "Luna" });
+  assert.equal(storage.saveHouse(house, store), true);
+  const loaded = storage.loadHouse(data, store);
+  assert.equal(loaded.activeDollId, "maya");
+  assert.equal(loaded.dollNames.sofia, "Luna");
+});
+
 console.log("\n" + passed + " passed");

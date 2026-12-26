@@ -46,6 +46,21 @@ import {
   wrapBouquet
 } from "./features.js";
 import {
+  NAME_PRESETS,
+  createWalkState,
+  displayName,
+  finishInteraction,
+  poseSprite,
+  sanitizeDollNames,
+  spritePaths,
+  besideTarget,
+  nextSocialAction,
+  socialPose,
+  startWalk,
+  stationAnchor,
+  stepWalk
+} from "./locomotion.js";
+import {
   listDrawings,
   loadHouseAsync,
   saveDrawing,
@@ -95,6 +110,14 @@ const state = {
   swPackCache: null,
   swStatus: "unsupported",
   saveTimer: null,
+  walk: createWalkState("aria", 520, 545),
+  walkRaf: 0,
+  walkLast: 0,
+  press: null,
+  artReady: false,
+  renameTarget: "aria",
+  socialCycle: {},
+  lastKenHeartAt: 0,
   coffee: createCoffeeState(0),
   flower: createFlowerState(0),
   doctor: createDoctorState("maya"),
@@ -147,6 +170,16 @@ async function boot() {
   $("#app-version").textContent = state.version;
 
   state.house = await loadHouseAsync(state.data);
+  state.house.dollNames = sanitizeDollNames(state.house.dollNames);
+  if (!state.house.activeDollId) state.house.activeDollId = "aria";
+  try {
+    const artRes = await fetch("assets/manifest.json");
+    if (artRes.ok) {
+      const artManifest = await artRes.json();
+      state.artReady = Boolean(artManifest && artManifest.status === "ready");
+    }
+  } catch { state.artReady = false; }
+  syncWalkToActiveDoll();
   audio.setMuted(Boolean(state.house.muted));
   audio.bindUnlock();
   audio.loadManifest().then(() => {
@@ -157,6 +190,7 @@ async function boot() {
   renderWorld();
   buildEditTray();
   buildMap();
+  buildRoster();
   buildEaselColors();
   bindUi();
   setMode(state.house.mode || "play", false);
@@ -378,20 +412,68 @@ function drawRoom(parent, room) {
     sg.addEventListener("click", (e) => {
       if (state.house.mode === "edit") return;
       e.stopPropagation();
-      onStationTap(room.id, sg.dataset.station);
+      // Play-mode station taps are handled by tap-to-walk on pointerup.
     });
   });
 }
 
-function drawItem(parent, room, item) {
-  const g = el("g", {
-    class: "item-group",
-    "data-uid": item.uid,
-    "data-item-id": item.id,
-    "data-testid": "item-" + item.id,
-    transform: `translate(${item.x}, ${item.y})`
-  }, parent);
+function isDollId(id) {
+  return ["aria", "partner_ken", "maya", "leo", "sofia", "baby", "sunny", "peaches"].includes(id);
+}
 
+function findDoll(roomId, dollId) {
+  const room = state.house.rooms[roomId];
+  if (!room) return null;
+  return room.items.find((it) => it.id === dollId) || null;
+}
+
+function activeDollInRoom(roomId) {
+  const room = state.house.rooms[roomId];
+  if (!room) return null;
+  const wanted = state.house.activeDollId || "aria";
+  return room.items.find((it) => it.id === wanted)
+    || room.items.find((it) => it.id === "aria")
+    || room.items.find((it) => it.kind === "character")
+    || room.items.find((it) => it.kind === "pet")
+    || null;
+}
+
+function setActiveDoll(dollId) {
+  if (!dollId) return;
+  state.house.activeDollId = dollId;
+  if (state.walk.phase === "walking" && state.walk.dollId !== dollId) cancelWalk();
+  syncWalkToActiveDoll();
+  persist();
+  refreshRoom(state.house.currentRoom);
+}
+
+function cancelWalk() {
+  if (!state.walk) return;
+  if (state.walkRaf) cancelAnimationFrame(state.walkRaf);
+  state.walkRaf = 0;
+  state.walk.phase = "idle";
+  state.walk.anim = "idle";
+  state.walk.intent = null;
+  state.walk.targetId = null;
+  state.walk.arrivedAction = null;
+}
+
+function syncWalkToActiveDoll() {
+  const roomId = state.house.currentRoom;
+  const doll = activeDollInRoom(roomId);
+  if (!doll) return;
+  if (state.walk.phase === "walking" && state.walk.dollId === doll.id && state.walk.roomId === roomId) return;
+  state.walk.dollId = doll.id;
+  state.walk.roomId = roomId;
+  state.walk.x = doll.x;
+  state.walk.y = doll.y;
+  if (state.walk.phase !== "walking") {
+    state.walk.targetX = doll.x;
+    state.walk.targetY = doll.y;
+  }
+}
+
+function dollOptions(item) {
   const opts = {};
   if (item.id === "aria") {
     opts.belly = state.house.story && (state.house.story.stage === "belly" || state.house.story.stage === "stork");
@@ -399,9 +481,74 @@ function drawItem(parent, room, item) {
     if (state.house.owned.includes("shop_outfit_rainbow_dress")) opts.outfit = "shop_outfit_rainbow_dress";
     else if (state.house.owned.includes("shop_outfit_star_pajamas")) opts.outfit = "shop_outfit_star_pajamas";
   }
-  g.innerHTML = itemSvg(item.id, opts);
+  return opts;
+}
 
-  // Baby care picture bubble above Baby
+function spriteMarkup(item, pose) {
+  const opts = dollOptions(item);
+  const paths = spritePaths(item.id, opts);
+  const sheet = pose === "walk";
+  const href = poseSprite(item.id, pose, opts);
+  const pet = item.id === "sunny" || item.id === "peaches";
+  const frameW = pet ? 512 : 512;
+  const frameH = pet ? 512 : 1024;
+  const dispH = pet ? 96 : 210;
+  const dispW = dispH * (frameW / frameH);
+  const frame = sheet ? (Math.floor((state.walk.stride || 0) * 8) % 4) : 0;
+  const x = -dispW / 2;
+  const y = -dispH;
+  if (sheet) {
+    return `<svg class="sprite-clip" x="${x}" y="${y}" width="${dispW}" height="${dispH}" viewBox="${frame * frameW} 0 ${frameW} ${frameH}" preserveAspectRatio="xMidYMax meet">
+      <image href="${href}" x="0" y="0" width="${paths.walkSheetSize.w}" height="${paths.walkSheetSize.h}" preserveAspectRatio="none"/>
+    </svg>`;
+  }
+  return `<image href="${href}" x="${x}" y="${y}" width="${dispW}" height="${dispH}" preserveAspectRatio="xMidYMax meet"/>`;
+}
+
+function drawItem(parent, room, item) {
+  const isActive = state.walk && item.id === state.walk.dollId && room.id === state.walk.roomId && state.walk.phase === "walking";
+  const x = isActive ? state.walk.x : item.x;
+  const y = isActive ? state.walk.y : item.y;
+  const g = el("g", {
+    class: "item-group",
+    "data-uid": item.uid,
+    "data-item-id": item.id,
+    "data-testid": "item-" + item.id,
+    transform: `translate(${x}, ${y})`
+  }, parent);
+
+  const facing = (state.walk && item.id === state.walk.dollId && room.id === state.house.currentRoom) ? state.walk.facing : 1;
+  const pose = (state.walk && item.id === state.walk.dollId && room.id === state.house.currentRoom) ? state.walk.anim : "idle";
+  const faceG = el("g", {
+    class: "doll-facing pose-" + pose,
+    transform: `scale(${facing < 0 ? -1 : 1}, 1)`
+  }, g);
+  const bob = el("g", { class: "doll-bob doll-figure" }, faceG);
+  if (state.artReady && isDollId(item.id)) {
+    bob.innerHTML = spriteMarkup(item, pose);
+  } else {
+    bob.innerHTML = itemSvg(item.id, dollOptions(item));
+  }
+
+  if (isDollId(item.id)) {
+    const tag = el("g", {
+      class: "doll-name-tag",
+      "data-rename-id": item.id,
+      "data-testid": "name-tag-" + item.id,
+      transform: "translate(0, -228)"
+    }, g);
+    const label = displayName(state.house.dollNames, item.id);
+    const active = (state.house.activeDollId || "aria") === item.id;
+    const shown = active ? label + " ✏️" : label;
+    const width = Math.max(64, Math.min(180, 22 + shown.length * 11));
+    el("rect", { x: -width / 2, y: -16, width, height: 28, rx: 14, fill: active ? "#FFD6EA" : "#FFF8F0", stroke: "#FF5CA8", "stroke-width": active ? 3.5 : 2.5 }, tag);
+    const text = el("text", { x: 0, y: 4, "text-anchor": "middle", "font-size": 16, "font-weight": "800", fill: "#3B2840" }, tag);
+    text.textContent = shown;
+    if (active) {
+      el("ellipse", { cx: 0, cy: 4, rx: 46, ry: 12, fill: "none", stroke: "#FF5CA8", "stroke-width": 5, opacity: 0.85, class: "active-doll-ring", "data-testid": "active-doll-ring" }, g);
+    }
+  }
+
   if (item.id === "baby" && state.house.story && state.house.story.baby && state.house.story.baby.present) {
     const need = state.house.story.baby.need || "none";
     if (need !== "none") {
@@ -461,6 +608,8 @@ function goToRoom(roomId, animate = true) {
   const def = roomById(state.data, roomId);
   if (!def) return;
   state.house.currentRoom = def.id;
+  if (state.walk) cancelWalk();
+  syncWalkToActiveDoll();
   persist();
   const rect = $("#stage").getBoundingClientRect();
   const target = framedCamera(def.id, rect);
@@ -623,6 +772,11 @@ function renderLivingDock(dock) {
   const hearts = document.createElement("span");
   hearts.className = "heart-row";
   hearts.setAttribute("data-testid", "ken-hearts");
+  const partnerName = document.createElement("span");
+  partnerName.className = "order-bubble";
+  partnerName.setAttribute("data-testid", "partner-name-hud");
+  partnerName.textContent = displayName(state.house.dollNames, "partner_ken");
+  pill.appendChild(partnerName);
   hearts.textContent = "❤️".repeat(st.hearts) + "🤍".repeat(Math.max(0, 5 - st.hearts));
   pill.appendChild(hearts);
 
@@ -696,7 +850,7 @@ function renderBedroomDock(dock) {
   const needBubble = document.createElement("span");
   needBubble.className = "order-bubble";
   needBubble.setAttribute("data-testid", "baby-need-bubble");
-  needBubble.textContent = "👶 " + (BABY_NEED_ICONS[baby.need] || "😊");
+  needBubble.textContent = displayName(state.house.dollNames, "baby") + " " + (BABY_NEED_ICONS[baby.need] || "😊");
   pill.appendChild(needBubble);
 
   pill.appendChild(btn("🍼", "baby-care-bottle", () => handleBabyCare("bottle")));
@@ -1271,6 +1425,24 @@ function onResetTap() {
 }
 
 // ---------------------------------------------------------------- House Map, Shop Shelf & Parent Settings
+function buildRoster() {
+  const roster = $("#doll-roster");
+  if (!roster) return;
+  roster.innerHTML = "";
+  for (const did of renameableDolls()) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rename-chip";
+    b.dataset.testid = "roster-" + did;
+    b.textContent = "✏️ " + displayName(state.house.dollNames, did);
+    b.addEventListener("click", () => {
+      $("#map-modal").hidden = true;
+      openRename(did);
+    });
+    roster.appendChild(b);
+  }
+}
+
 function buildMap() {
   const grid = $("#map-grid");
   grid.innerHTML = "";
@@ -1345,6 +1517,253 @@ function maybeShowWhatsNew() {
   $("#whats-new").hidden = false;
 }
 
+
+// ---------------------------------------------------------------- Tap-to-walk locomotion
+function applyWalkTransform() {
+  const doll = findDoll(state.walk.roomId, state.walk.dollId);
+  if (!doll) return;
+  doll.x = Math.round(state.walk.x);
+  doll.y = Math.round(state.walk.y);
+  const node = document.querySelector(`[data-room-id="${state.walk.roomId}"] [data-uid="${doll.uid}"]`);
+  if (!node) return;
+  node.setAttribute("transform", `translate(${state.walk.x.toFixed(1)}, ${state.walk.y.toFixed(1)})`);
+  const facing = node.querySelector(".doll-facing");
+  if (facing) {
+    facing.setAttribute("transform", `scale(${state.walk.facing < 0 ? -1 : 1}, 1)`);
+    facing.setAttribute("class", "doll-facing pose-" + state.walk.anim);
+  }
+  if (state.artReady && state.walk.anim === "walk") {
+    const clip = node.querySelector(".sprite-clip");
+    if (clip) {
+      const pet = doll.id === "sunny" || doll.id === "peaches";
+      const frameW = 512;
+      const frame = Math.floor((state.walk.stride || 0) * 8) % 4;
+      clip.setAttribute("viewBox", `${frame * frameW} 0 ${frameW} ${pet ? 512 : 1024}`);
+    }
+  }
+}
+
+function tickWalk(now) {
+  state.walkRaf = 0;
+  if (!state.walk || state.walk.phase !== "walking") return;
+  const dt = Math.min(0.05, Math.max(0, (now - (state.walkLast || now)) / 1000));
+  state.walkLast = now;
+  const res = stepWalk(state.walk, dt);
+  applyWalkTransform();
+  if (res.arrived) {
+    onWalkArrived();
+    return;
+  }
+  state.walkRaf = requestAnimationFrame(tickWalk);
+}
+
+function beginWalkLoop() {
+  if (state.walkRaf) cancelAnimationFrame(state.walkRaf);
+  state.walkLast = performance.now();
+  if (state.walk.phase === "walking") state.walkRaf = requestAnimationFrame(tickWalk);
+  else applyWalkTransform();
+}
+
+function onWalkArrived() {
+  const intent = state.walk.intent;
+  const targetId = state.walk.targetId;
+  const roomId = state.walk.roomId;
+  persist();
+  if (intent === "object" && targetId) {
+    state.walk.anim = "interact";
+    applyWalkTransform();
+    audio.play("sparkle.cue");
+    const room = roomById(state.data, roomId);
+    if (room) burst(room, state.walk.x, state.walk.y - 40, "✨");
+    onStationTap(roomId, targetId);
+    setTimeout(() => {
+      finishInteraction(state.walk);
+      applyWalkTransform();
+    }, 700);
+  } else if (intent === "doll" && targetId) {
+    const social = state.walk.arrivedAction || (targetId === "partner_ken" ? "hug" : "wave");
+    state.walk.anim = social;
+    const other = findDoll(roomId, targetId);
+    if (other) {
+      const otherNode = document.querySelector('[data-room-id="' + roomId + '"] [data-uid="' + other.uid + '"] .doll-facing');
+      if (otherNode) otherNode.setAttribute("transform", "scale(" + (other.x >= state.walk.x ? -1 : 1) + ", 1)");
+    }
+    applyWalkTransform();
+    if (targetId === "partner_ken") {
+      const friendship = state.house.story && state.house.story.stage === "friendship";
+      const now = Date.now();
+      if (friendship && now - (state.lastKenHeartAt || 0) >= 4000) {
+        state.lastKenHeartAt = now;
+        triggerKenHeart("hang_out");
+      } else {
+        audio.play("ui.tap");
+        showCelebration("💖");
+      }
+    } else if (targetId === "baby") {
+      audio.play("sfx_baby_giggle_chime");
+      showCelebration("👶💖");
+    } else {
+      audio.play("ui.tap");
+      showCelebration("👋💖");
+    }
+    const room = roomById(state.data, roomId);
+    if (room) burst(room, state.walk.x, state.walk.y - 80, targetId === "partner_ken" ? "💖" : "👋");
+    setTimeout(() => {
+      finishInteraction(state.walk);
+      applyWalkTransform();
+    }, 900);
+  } else {
+    finishInteraction(state.walk);
+    applyWalkTransform();
+  }
+}
+
+function commandWalk(dest) {
+  syncWalkToActiveDoll();
+  const doll = activeDollInRoom(state.house.currentRoom);
+  if (!doll) return;
+  state.walk.dollId = doll.id;
+  state.walk.roomId = state.house.currentRoom;
+  state.walk.x = doll.x;
+  state.walk.y = doll.y;
+  dest = { ...dest, y: state.walk.y };
+  startWalk(state.walk, dest);
+  beginWalkLoop();
+  if (state.walk.phase !== "walking") onWalkArrived();
+}
+
+function handlePlayTap(e) {
+  if (!state.house || state.house.mode !== "play") return;
+  if (state.house.currentRoom == null) return;
+  const tag = e.target.closest && e.target.closest(".doll-name-tag");
+  if (tag) {
+    const id = tag.dataset.renameId;
+    if ((state.house.activeDollId || "aria") === id) openRename(id);
+    else setActiveDoll(id);
+    return;
+  }
+  if (e.target.closest && e.target.closest(".gallery-frame")) return;
+
+  const stationEl = e.target.closest && e.target.closest(".station-hit");
+  const itemG = e.target.closest && e.target.closest(".item-group");
+  const def = currentDef();
+  const w = clientToWorld(e.clientX, e.clientY);
+  const lx = w.x - def.rect.x;
+  const ly = w.y - def.rect.y;
+
+  if (stationEl && stationEl.dataset.station) {
+    const station = stationEl.dataset.station;
+    const anchor = stationAnchor(def.id, station, lx, def.surfaces.floor.y + 110);
+    commandWalk({ x: anchor.x, y: anchor.y, intent: "object", targetId: station, roomId: def.id, anim: "interact" });
+    return;
+  }
+
+  if (itemG) {
+    const id = itemG.dataset.itemId;
+    const uid = itemG.dataset.uid;
+    const item = state.house.rooms[def.id].items.find((it) => it.uid === uid);
+    if (item && isDollId(id) && id === (state.house.activeDollId || state.walk.dollId)) {
+      state.walk.anim = "happy";
+      state.walk.phase = "interacting";
+      applyWalkTransform();
+      audio.play("sparkle.cue");
+      setTimeout(() => { finishInteraction(state.walk); applyWalkTransform(); }, 800);
+      return;
+    }
+    if (item && isDollId(id) && id !== state.walk.dollId) {
+      if ((state.house.activeDollId || "aria") === "baby") return;
+      const action = nextSocialAction(state.socialCycle, id);
+      commandWalk({
+        x: besideTarget(state.walk.x, item.x),
+        y: item.y,
+        intent: "doll",
+        targetId: id,
+        roomId: def.id,
+        anim: socialPose(action)
+      });
+      return;
+    }
+    if (item && !isDollId(id)) {
+      commandWalk({ x: item.x, y: Math.max(item.y, def.surfaces.floor.y + 40), intent: "object", targetId: id, roomId: def.id });
+      return;
+    }
+    return;
+  }
+
+  if (lx < 0 || ly < 0 || lx > def.rect.w || ly > def.rect.h) return;
+  if (ly < def.surfaces.floor.y - 8) return; // wall taps don't walk
+  const floorY = Math.max(ly, def.surfaces.floor.y + 36);
+  commandWalk({
+    x: Math.max(50, Math.min(def.rect.w - 50, lx)),
+    y: Math.min(def.rect.h - 16, floorY),
+    intent: "floor",
+    roomId: def.id
+  });
+}
+
+// ---------------------------------------------------------------- Rename dolls
+function renameableDolls() {
+  const ids = ["aria", "partner_ken", "baby", "maya", "leo", "sofia", "sunny", "peaches"];
+  return ids;
+}
+
+function openRename(dollId) {
+  state.renameTarget = dollId || state.renameTarget || "aria";
+  const modal = $("#rename-modal");
+  renderRename();
+  modal.hidden = false;
+  audio.play("ui.tap");
+}
+
+function renderRename() {
+  const id = state.renameTarget || "aria";
+  const portrait = $("#rename-portrait");
+  portrait.innerHTML = `<svg viewBox="-70 -230 140 250" xmlns="http://www.w3.org/2000/svg">${itemSvg(id === "partner_ken" ? "partner_ken" : id, dollOptions({ id }))}</svg>`;
+  const sw = $("#rename-doll-switch");
+  sw.innerHTML = "";
+  for (const did of renameableDolls()) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rename-chip" + (did === id ? " active" : "");
+    b.dataset.testid = "rename-switch-" + did;
+    b.textContent = displayName(state.house.dollNames, did);
+    b.addEventListener("click", () => {
+      state.renameTarget = did;
+      renderRename();
+    });
+    sw.appendChild(b);
+  }
+  const presets = $("#rename-presets");
+  presets.innerHTML = "";
+  const current = displayName(state.house.dollNames, id);
+  for (const name of NAME_PRESETS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rename-chip" + (name === current ? " active" : "");
+    b.dataset.testid = "rename-preset-" + name;
+    b.textContent = name;
+    b.addEventListener("click", () => {
+      $("#rename-input").value = name;
+    });
+    presets.appendChild(b);
+  }
+  $("#rename-input").value = current;
+}
+
+function saveRename() {
+  const id = state.renameTarget || "aria";
+  const raw = String($("#rename-input").value || "");
+  const names = sanitizeDollNames(state.house.dollNames);
+  names[id] = raw;
+  state.house.dollNames = sanitizeDollNames(names);
+  persist();
+  refreshRoom(state.house.currentRoom);
+  renderStationDock();
+  $("#rename-modal").hidden = true;
+  audio.play("sparkle.cue");
+}
+
+
 // ---------------------------------------------------------------- Pointer Dragging (Single-Finger Ownership)
 function clientToWorld(cx, cy) {
   const rect = $("#stage").getBoundingClientRect();
@@ -1356,6 +1775,8 @@ function clientToWorld(cx, cy) {
 
 function onPointerDown(e) {
   if (state.drag && state.drag.pointerId !== e.pointerId) return; // single-finger rule
+  if (state.press && state.press.pointerId !== e.pointerId) return;
+  state.press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
   const itemG = e.target.closest && e.target.closest(".item-group");
   if (itemG) {
     const uid = itemG.dataset.uid;
@@ -1368,17 +1789,23 @@ function onPointerDown(e) {
       }
       return;
     }
-    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, originX: null, originY: null };
     itemG.classList.add("dragging");
     audio.play("drag.pickup");
   }
 }
 
 function onPointerMove(e) {
+  if (state.press && state.press.pointerId === e.pointerId) {
+    if (Math.hypot(e.clientX - state.press.x, e.clientY - state.press.y) > 12) state.press.moved = true;
+  }
   const d = state.drag;
   if (!d || d.pointerId !== e.pointerId) return;
-  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 6) d.moved = true;
-  if (d.type === "item" && d.el) {
+  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 12) {
+    if (!d.moved && d.type === "item" && isDollId(d.itemId) && state.walk && state.walk.dollId === d.itemId) cancelWalk();
+    d.moved = true;
+  }
+  if (d.type === "item" && d.el && d.moved) {
     const w = clientToWorld(e.clientX, e.clientY);
     const def = currentDef();
     const lx = clamp(w.x - def.rect.x, 20, def.rect.w - 20);
@@ -1388,12 +1815,28 @@ function onPointerMove(e) {
 }
 
 function onPointerUp(e) {
+  const press = state.press;
+  if (press && press.pointerId === e.pointerId) state.press = null;
   const d = state.drag;
-  if (!d || d.pointerId !== e.pointerId) return;
+  if (!d || d.pointerId !== e.pointerId) {
+    if (press && press.pointerId === e.pointerId && !press.moved && state.house && state.house.mode === "play") {
+      handlePlayTap(e);
+    }
+    return;
+  }
   state.drag = null;
+  const tapped = press && press.pointerId === e.pointerId && !press.moved && !d.moved;
 
   if (d.type === "item") {
     if (d.el) d.el.classList.remove("dragging");
+    if (tapped && state.house.mode === "play") {
+      handlePlayTap(e);
+      return;
+    }
+    if (d.moved && isDollId(d.itemId)) {
+      state.house.activeDollId = d.itemId;
+      cancelWalk();
+    }
     // Check drop on Trashcan in edit mode
     const trash = $("#edit-trash");
     if (state.house.mode === "edit" && trash) {
@@ -1512,6 +1955,9 @@ function bindUi() {
     showCelebration("💖🔄");
   });
 
+  $("#rename-doll-btn").addEventListener("click", () => openRename(state.walk.dollId || "aria"));
+  $("#rename-close").addEventListener("click", () => { $("#rename-modal").hidden = true; });
+  $("#rename-save").addEventListener("click", saveRename);
   $("#edit-mode-toggle").addEventListener("click", () => setMode(state.house.mode === "edit" ? "play" : "edit"));
   $("#room-reset").addEventListener("click", onResetTap);
   $("#pan-left").addEventListener("click", () => panFloor(-1));
@@ -1582,7 +2028,7 @@ function bindUi() {
   stage.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("pointercancel", () => { state.drag = null; });
+  window.addEventListener("pointercancel", () => { state.drag = null; state.press = null; });
   window.addEventListener("resize", layout);
 }
 
@@ -1611,6 +2057,9 @@ function exposeDebug() {
         baby: Object.freeze({ ...state.house.story.baby }),
         drawingsCount: state.drawingsCache.length,
         sandboxUnlockAll: Boolean(state.house.settings && state.house.settings.sandboxUnlockAll),
+        dollNames: Object.freeze({ ...sanitizeDollNames(state.house.dollNames) }),
+        activeDollId: state.house.activeDollId || "aria",
+        walkState: Object.freeze({ ...state.walk }),
         placedItems: Object.freeze(placed.map((p) => Object.freeze(p))),
         activeDrag: state.drag ? Object.freeze({ type: state.drag.type, id: state.drag.itemId || state.drag.id }) : null,
         audioUnlocked: audio.unlocked,

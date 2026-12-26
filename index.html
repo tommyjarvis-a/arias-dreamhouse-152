@@ -24,6 +24,7 @@
       </button>
       <div class="hud-spacer"></div>
       <button type="button" id="room-reset" class="kid-btn" data-testid="room-reset" aria-label="Quick room reset (2-tap confirm)">✨</button>
+      <button type="button" id="rename-doll-btn" class="kid-btn" data-testid="rename-doll" aria-label="Name doll">🏷️</button>
       <button type="button" id="edit-mode-toggle" class="kid-btn" data-testid="edit-mode-toggle" aria-label="Edit mode" aria-pressed="false">✏️</button>
       <span id="app-version" data-testid="app-version">0.2.0-v1core</span>
     </header>
@@ -72,6 +73,7 @@
         <button type="button" id="map-close" class="kid-btn close-btn" data-testid="map-close" aria-label="Close map">✖️</button>
       </div>
       <div id="map-grid" class="map-grid"></div>
+      <div id="doll-roster" class="rename-switch" data-testid="doll-roster" aria-label="Doll roster"></div>
     </div>
   </div>
 
@@ -153,6 +155,20 @@
   <div id="celebration-banner" class="celebration-banner" data-testid="celebration-banner" hidden></div>
 
   <!-- Once-per-version What's New Modal -->
+  <div id="rename-modal" class="modal" data-testid="rename-modal" hidden>
+    <div class="modal-card rename-card">
+      <div class="modal-head">
+        <span class="modal-ico">🏷️</span>
+        <button type="button" id="rename-close" class="kid-btn close-btn" data-testid="rename-close" aria-label="Close">✖️</button>
+      </div>
+      <div class="rename-portrait" id="rename-portrait" data-testid="rename-portrait" aria-hidden="true"></div>
+      <div id="rename-doll-switch" class="rename-switch" data-testid="rename-doll-switch"></div>
+      <div id="rename-presets" class="rename-presets" data-testid="rename-presets"></div>
+      <input id="rename-input" data-testid="rename-input" maxlength="16" autocomplete="off" enterkeyhint="done" />
+      <button type="button" id="rename-save" class="kid-btn big-ok" data-testid="rename-save" aria-label="Save name">✅</button>
+    </div>
+  </div>
+
   <div id="whats-new" class="modal" data-testid="whats-new" hidden>
     <div class="modal-card whats-card">
       <div class="whats-hero">🏡✨</div>

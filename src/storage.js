@@ -204,7 +204,30 @@ function pickOptional(raw) {
   if (raw.story !== undefined || raw.storyline !== undefined) out.story = sanitizeStory(raw.story, raw.storyline);
   if (raw.winter !== undefined || raw.winterDecor !== undefined) out.winter = sanitizeWinter(raw.winter, raw.winterDecor);
   if (raw.settings !== undefined) out.settings = sanitizeSettings(raw.settings);
+  out.dollNames = sanitizeDollNames(raw.dollNames);
+  out.activeDollId = sanitizeActiveDollId(raw.activeDollId);
   return out;
+}
+
+function sanitizeDollNames(input) {
+  const defaults = { aria: "Aria", maya: "Maya", leo: "Leo", sofia: "Sofia", partner_ken: "Ken", baby: "Baby", sunny: "Sunny", peaches: "Peaches" };
+  const out = { ...defaults };
+  if (!input || typeof input !== "object" || Array.isArray(input)) return out;
+  const src = { ...input };
+  if (typeof src.partner === "string" && src.partner_ken === undefined) src.partner_ken = src.partner;
+  for (const k of Object.keys(defaults)) {
+    if (typeof src[k] !== "string") continue;
+    let clean = src[k].replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim();
+    const chars = Array.from(clean);
+    if (chars.length > 16) clean = chars.slice(0, 16).join("");
+    out[k] = clean || defaults[k];
+  }
+  return out;
+}
+
+function sanitizeActiveDollId(value) {
+  const ids = ["aria", "maya", "leo", "sofia", "partner_ken", "baby", "sunny", "peaches"];
+  return ids.includes(value) ? value : "aria";
 }
 
 /**
