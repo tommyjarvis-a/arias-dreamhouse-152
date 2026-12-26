@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "status": "ready",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "note": "v1 pre-rendered 3D WebP pack: 9 room plates, 9 thumbnails, 66 character sprites/sheets, 17 props. Anchor bottom-center [0.5, 1.0]. Characters face right by default.",
   "format": "webp",
   "anchor": {

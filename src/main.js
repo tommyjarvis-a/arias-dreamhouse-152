@@ -93,7 +93,7 @@ import {
 import { AudioManager } from "./audio.js";
 import { furnitureSvg, itemSvg, patternDefs } from "./art.js";
 
-const VERSION_FALLBACK = "1.0.2";
+const VERSION_FALLBACK = "1.1.0";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 // Screen px a background press may travel and still count as a tap-to-walk instead of a floor pan.
 const PAN_TAP_THRESHOLD = 8;
@@ -104,6 +104,12 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
   version: VERSION_FALLBACK,
+  v110: [
+    { icon: "🪵", text: "Clean layered wood floor and wall cutaways, and the Playground and Sports Zone ceiling now shows wood instead of grass" },
+    { icon: "🧸", text: "Pull-out Doll Drawer with Adults, Children, Babies, and Pets, different sizes, custom names, tap, drag, and stow. Only grown-up dolls can have romance" },
+    { icon: "🏀", text: "New in-room animations: basketball, soccer, baseball, and softball fly in real arcs, plus sitting, baby sleep and feed, and stork delivery" },
+    { icon: "📱", text: "Easier doll selection, empty rooms bring a doll in, smoother Edit Mode dragging, lined-up playground taps, props sitting in place, and rooms framed nicely on phones" }
+  ],
   v102: [
     { icon: "👣", text: "Fixed tap-to-walk on empty floor alongside room panning" },
     { icon: "📱", text: "Improved top bar fit on compact portrait phones" }
@@ -2456,7 +2462,8 @@ function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(CHANGELOG_KEY); } catch {}
   if (seen === state.version) return;
-  const items = state.version === "1.0.2" && CHANGELOG.v102 ? CHANGELOG.v102
+  const items = state.version === "1.1.0" && CHANGELOG.v110 ? CHANGELOG.v110
+    : state.version === "1.0.2" && CHANGELOG.v102 ? CHANGELOG.v102
     : state.version === "1.0.1" && CHANGELOG.v101 ? CHANGELOG.v101 : CHANGELOG.items;
   $("#whats-new-list").innerHTML = items.map((it) => `<li><span>${it.icon}</span>${it.text ? `<span class="whats-text"> ${it.text}</span>` : ""}</li>`).join("");
   $("#whats-new").hidden = false;

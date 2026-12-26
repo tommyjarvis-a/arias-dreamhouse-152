@@ -9,7 +9,7 @@
 //   { type: "PREFETCH_PACK", urls: [...] } -> { type: "PREFETCH_PACK_RESULT", requested, cached, skipped, failed }
 //   { type: "SKIP_WAITING" }
 
-const VERSION = "1.0.2";
+const VERSION = "1.1.0";
 const CACHE_PREFIX = "dreamhouse152-";
 const SHELL_CACHE = "dreamhouse152-shell-v" + VERSION;
 const PACK_CACHE = "dreamhouse152-packs-v" + VERSION;

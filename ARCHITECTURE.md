@@ -1,4 +1,4 @@
-# Aria's Dreamhouse 152 — Architecture (`v1.0.2`)
+# Aria's Dreamhouse 152 — Architecture (`v1.1.0`)
 
 Offline-first 2.5D cutaway dollhouse PWA for iPad, iPhone Air, and desktop browsers.
 
@@ -21,4 +21,4 @@ Offline-first 2.5D cutaway dollhouse PWA for iPad, iPhone Air, and desktop brows
 - `src/audio.js` — Dual-format `.m4a`/`.mp3` audio manager with first-gesture unlock and Web Audio fallback.
 - `src/art.js` — 2.5D vector artwork for all 9 rooms, cast characters (including Aria's belly stage & Baby), props, and patterns.
 - `src/main.js` — DOM/SVG shell, single-finger pointer drag, HUD, modals, and `window.__DREAMHOUSE_DEBUG__`.
-- `sw.js` — Two-tier Service Worker (`dreamhouse152-shell-v1.0.2` + `dreamhouse152-packs-v1.0.2`), same-origin GET only.
+- `sw.js` — Two-tier Service Worker (`dreamhouse152-shell-v1.1.0` + `dreamhouse152-packs-v1.1.0`), same-origin GET only.
