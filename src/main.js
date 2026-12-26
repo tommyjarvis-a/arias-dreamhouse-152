@@ -93,7 +93,7 @@ import {
 import { AudioManager } from "./audio.js";
 import { furnitureSvg, itemSvg, patternDefs } from "./art.js";
 
-const VERSION_FALLBACK = "1.1.0";
+const VERSION_FALLBACK = "1.1.1";
 const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 // Screen px a background press may travel and still count as a tap-to-walk instead of a floor pan.
 const PAN_TAP_THRESHOLD = 8;
@@ -104,6 +104,11 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
   version: VERSION_FALLBACK,
+  v111: [
+    { icon: "🧸", text: "Dragging a doll or wallpaper out of a drawer on a phone no longer switches floors" },
+    { icon: "🛋️", text: "Tapping the living room sofa now seats Aria on the pink cushions" },
+    { icon: "💖", text: "Ken's romance buttons update right away when you switch dolls" }
+  ],
   v110: [
     { icon: "🪵", text: "Clean layered wood floor and wall cutaways, and the Playground and Sports Zone ceiling now shows wood instead of grass" },
     { icon: "🧸", text: "Pull-out Doll Drawer with Adults, Children, Babies, and Pets, different sizes, custom names, tap, drag, and stow. Only grown-up dolls can have romance" },
@@ -895,6 +900,7 @@ function setActiveDoll(dollId) {
   syncWalkToActiveDoll();
   persist();
   refreshRoom(state.house.currentRoom);
+  renderStationDock();
 }
 
 function cancelWalk() {
@@ -992,6 +998,9 @@ function setDollPoseVisual(roomId, dollId, pose) {
 }
 
 function setDollPosVisual(roomId, dollId, x, y, opts = {}) {
+  const rsPos = state.house.rooms[roomId];
+  const itemPos = rsPos && rsPos.items.find((it) => it.id === dollId);
+  if (itemPos) { itemPos.x = x; itemPos.y = y; }
   const def = roomById(state.data, roomId);
   const node = getDollNodeInRoom(roomId, dollId);
   if (!def || !node) return;
@@ -1070,6 +1079,7 @@ function ensureDollForRoom(roomId) {
     for (const rid of Object.keys(state.house.rooms)) refreshRoom(rid);
     syncWalkToActiveDoll();
     persist();
+    renderStationDock();
     return activeDollInRoom(roomId);
   }
   return null;
@@ -2462,7 +2472,8 @@ function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(CHANGELOG_KEY); } catch {}
   if (seen === state.version) return;
-  const items = state.version === "1.1.0" && CHANGELOG.v110 ? CHANGELOG.v110
+  const items = state.version === "1.1.1" && CHANGELOG.v111 ? CHANGELOG.v111
+    : state.version === "1.1.0" && CHANGELOG.v110 ? CHANGELOG.v110
     : state.version === "1.0.2" && CHANGELOG.v102 ? CHANGELOG.v102
     : state.version === "1.0.1" && CHANGELOG.v101 ? CHANGELOG.v101 : CHANGELOG.items;
   $("#whats-new-list").innerHTML = items.map((it) => `<li><span>${it.icon}</span>${it.text ? `<span class="whats-text"> ${it.text}</span>` : ""}</li>`).join("");
@@ -2695,6 +2706,7 @@ function handlePlayTapInner(e, pressed) {
         for (const rid of Object.keys(state.house.rooms)) refreshRoom(rid);
         syncWalkToActiveDoll();
         persist();
+        renderStationDock();
         audio.play("sparkle.cue");
         burst(def, spot.x, spot.y - 60, "✨");
       }
@@ -2826,7 +2838,13 @@ function clientToWorld(cx, cy) {
   };
 }
 
+function gestureFromDrawer(e) {
+  const t = e && e.target;
+  return Boolean(t && t.closest && t.closest("#doll-drawer, #doll-drawer-tab, #edit-drawer"));
+}
+
 function onPointerDown(e) {
+  if (gestureFromDrawer(e) || state.drawerGesture) return;
   if (state.drag && state.drag.pointerId !== e.pointerId) return; // single-finger rule
   if (state.press && state.press.pointerId !== e.pointerId) return;
   state.press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -2866,6 +2884,7 @@ function onPointerDown(e) {
 }
 
 function onPointerMove(e) {
+  if ((gestureFromDrawer(e) || state.drawerGesture) && state.drag && state.drag.type === "pan") return;
   if (state.press && state.press.pointerId === e.pointerId) {
     if (Math.hypot(e.clientX - state.press.x, e.clientY - state.press.y) > 12) state.press.moved = true;
   }
@@ -2911,6 +2930,17 @@ function onPointerMove(e) {
 }
 
 function onPointerUp(e) {
+  const fromDrawer = gestureFromDrawer(e) || state.drawerGesture;
+  state.drawerGesture = false;
+  if (fromDrawer && state.drag && state.drag.type === "pan") {
+    state.drag = null;
+    state.press = null;
+    return;
+  }
+  if (fromDrawer && !state.drag) {
+    state.press = null;
+    return;
+  }
   const press = state.press;
   if (press && press.pointerId === e.pointerId) state.press = null;
   const d = state.drag;
@@ -2952,6 +2982,7 @@ function onPointerUp(e) {
     if (d.moved && isDollId(d.itemId)) {
       state.house.activeDollId = d.itemId;
       cancelWalk();
+      renderStationDock();
     }
     // Check drop on Trashcan in edit mode
     const trash = $("#edit-trash");
@@ -3005,6 +3036,7 @@ function onPointerUp(e) {
 // ---------------------------------------------------------------- UI Bindings
 function bindUi() {
   bindDollDrawer();
+  bindDrawerGestureGuards();
   $("#house-map-btn").addEventListener("click", () => {
     highlightMap();
     $("#map-modal").hidden = false;
@@ -3421,6 +3453,23 @@ function closeDollDrawer() {
   $("#doll-drawer-tab").setAttribute("aria-expanded", "false");
   $("#doll-drawer-tab").hidden = state.house.mode === "edit";
   audio.play("ui.tap");
+}
+
+function bindDrawerGestureGuards() {
+  const mark = (e) => {
+    state.drawerGesture = true;
+    e.stopPropagation();
+  };
+  const clear = (e) => {
+    e.stopPropagation();
+    state.drawerGesture = false;
+  };
+  for (const sel of ["#doll-drawer", "#doll-drawer-tab", "#edit-drawer"]) {
+    const node = document.querySelector(sel);
+    if (!node) continue;
+    node.addEventListener("pointerdown", mark);
+    node.addEventListener("pointercancel", () => { state.drawerGesture = false; });
+  }
 }
 
 function bindDollDrawer() {

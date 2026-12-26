@@ -219,10 +219,11 @@ export function furnitureSvg(roomId, state = {}) {
         <ellipse cx="730" cy="548" rx="250" ry="42" fill="#FFF8F0" opacity="0.7"/>
         <!-- Curved Dreamhouse pink sofa -->
         <g class="station-hit" data-station="sofa" style="cursor:pointer">
-          <rect x="480" y="334" width="380" height="130" rx="44" fill="#FF5CA8" stroke="#3B2840" stroke-width="3" pointer-events="all"/>
-          <rect x="514" y="388" width="312" height="68" rx="22" fill="#FF8AC4" stroke="#3B2840" stroke-width="2.5"/>
-          <circle cx="548" cy="396" r="22" fill="#FFD55E" stroke="#3B2840" stroke-width="2"/>
-          <circle cx="792" cy="396" r="22" fill="#7CE0B8" stroke="#3B2840" stroke-width="2"/>
+          <rect class="sofa-hit-plate-under" x="78" y="300" width="490" height="190" rx="28" fill="transparent" pointer-events="none"/>
+          <rect x="480" y="334" width="380" height="130" rx="44" fill="#FF5CA8" stroke="#3B2840" stroke-width="3" pointer-events="none"/>
+          <rect x="514" y="388" width="312" height="68" rx="22" fill="#FF8AC4" stroke="#3B2840" stroke-width="2.5" pointer-events="none"/>
+          <circle cx="548" cy="396" r="22" fill="#FFD55E" stroke="#3B2840" stroke-width="2" pointer-events="none"/>
+          <circle cx="792" cy="396" r="22" fill="#7CE0B8" stroke="#3B2840" stroke-width="2" pointer-events="none"/>
         </g>
         <!-- Round coffee table / dance rug -->
         <g class="station-hit" data-station="dance_spot" style="cursor:pointer">
@@ -242,6 +243,10 @@ export function furnitureSvg(roomId, state = {}) {
         <g class="station-hit" data-station="outdoor_door" style="cursor:pointer">
           <rect x="150" y="120" width="250" height="330" rx="18" fill="transparent" pointer-events="all"/>
           <text x="105" y="362" text-anchor="middle" font-size="40">🌳</text>
+        </g>
+        <!-- Painted pink sofa sits in front of the arched window; hit target must be above outdoor_door -->
+        <g class="station-hit" data-station="sofa" style="cursor:pointer">
+          <rect class="sofa-hit-plate" x="70" y="300" width="500" height="195" rx="28" fill="transparent" pointer-events="all"/>
         </g>
       `;
     case "bedroom":

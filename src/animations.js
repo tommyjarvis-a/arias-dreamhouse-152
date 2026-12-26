@@ -59,8 +59,8 @@ export function evalPendulumAngle(elapsedSec, opts = {}) {
 // ---------------------------------------------------------------- Primitive 2: AnchorSnap
 export const ANCHOR_SLOTS = Object.freeze({
   "living_room:sofa": {
-    slots: [{ x: 590, y: 452, facing: 1 }, { x: 740, y: 452, facing: -1 }],
-    pose: "sit", scale: 0.96, exitY: 515
+    slots: [{ x: 250, y: 418, facing: 1 }, { x: 400, y: 414, facing: -1 }],
+    pose: "sit", scale: 0.92, exitY: 530
   },
   "bedroom:bed": {
     slots: [{ x: 295, y: 418, facing: 1 }],
