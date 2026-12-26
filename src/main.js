@@ -16,6 +16,8 @@ import {
   stowDoll,
   reconcileCast,
   drawerCast,
+  isStowed,
+  babyIsBorn,
   dollStatus,
   findDollLocation,
   roomAtWorldPoint,
@@ -96,6 +98,7 @@ const CHANGELOG_KEY = "dreamhouse152.changelog.seen";
 const PAN_TAP_THRESHOLD = 8;
 // Screen px a finger may wobble on a doll/pet and still count as a tap (select) instead of a drag.
 const DOLL_TAP_THRESHOLD = 10;
+const NAME_TAG_DRAG_THRESHOLD = 24;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const CHANGELOG = {
@@ -742,17 +745,17 @@ function drawRoom(parent, room) {
     if (wallChanged) {
       el("rect", {
         x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y,
-        fill: wallSw.color, opacity: 0.28, class: "surface-wall surface-tint",
+        fill: wallSw.color, opacity: 0.46, class: "surface-wall surface-tint",
         style: "mix-blend-mode: multiply", "pointer-events": "none"
       }, g);
       if (wallSw.pattern && wallSw.pattern !== "plain") {
-        el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: `url(#pat-${wallSw.pattern})`, opacity: 0.22, style: "mix-blend-mode: overlay", "pointer-events": "none" }, g);
+        el("rect", { x: 0, y: 0, width: room.rect.w, height: room.surfaces.floor.y, fill: `url(#pat-${wallSw.pattern})`, opacity: 0.38, style: "mix-blend-mode: overlay", "pointer-events": "none" }, g);
       }
     }
     if (floorChanged) {
       el("rect", {
         x: 0, y: room.surfaces.floor.y, width: room.rect.w, height: room.surfaces.floor.h,
-        fill: floorSw.color, opacity: 0.26, class: "surface-floor surface-tint",
+        fill: floorSw.color, opacity: 0.44, class: "surface-floor surface-tint",
         style: "mix-blend-mode: multiply", "pointer-events": "none"
       }, g);
     }
@@ -948,6 +951,8 @@ function spriteMarkup(item, pose) {
 
 function active0(id) { return (state.house.activeDollId || "aria") === id; }
 
+const tagYByUid = {};
+
 function drawItem(parent, room, item) {
   const isActive = state.walk && item.id === state.walk.dollId && room.id === state.walk.roomId && state.walk.phase === "walking";
   const x = isActive ? state.walk.x : item.x;
@@ -1010,11 +1015,15 @@ function drawItem(parent, room, item) {
   }
 
   if (isDollId(item.id)) {
-    const tagY = -Math.round(228 * castScale(item.id)) - 4;
+    // Anchor the pill just above this character's actual rendered height
+    // (Adults 220, Children ~158, Babies ~92, Pets ~99) times its depth scale.
+    const tagY = -Math.round(220 * castScale(item.id) * dScale) - 10;
+    tagYByUid[item.uid] = tagY;
     const tag = el("g", {
       class: "doll-name-tag" + (active0(item.id) ? " is-active" : ""),
       "data-rename-id": item.id,
       "data-testid": "name-tag-" + item.id,
+      "data-anchor-y": String(tagY),
       transform: "translate(0, " + tagY + ")"
     }, g);
     const label = displayName(state.house.dollNames, item.id);
@@ -1022,7 +1031,7 @@ function drawItem(parent, room, item) {
     const shown = active ? label + " ✏️" : label;
     const width = Math.max(64, Math.min(180, 22 + shown.length * 11));
     // Generous invisible hit pad so a small finger easily lands on the name pill.
-    el("rect", { x: -width / 2 - 10, y: -30, width: width + 20, height: 58, rx: 20, fill: "#FFF", opacity: 0.001, class: "name-tag-hit", "pointer-events": "all" }, tag);
+    el("rect", { x: -width / 2 - 10, y: -26, width: width + 20, height: 48, rx: 20, fill: "#FFF", opacity: 0.001, class: "name-tag-hit", "pointer-events": "all" }, tag);
     if (active) el("rect", { x: -width / 2 - 5, y: -21, width: width + 10, height: 38, rx: 19, fill: "none", stroke: "#FFD55E", "stroke-width": 4, opacity: 0.95, "pointer-events": "none" }, tag);
     el("rect", { x: -width / 2, y: -16, width, height: 28, rx: 14, fill: active ? "#FF8AC4" : "#FFF8F0", stroke: active ? "#D63882" : "#FF5CA8", "stroke-width": active ? 3.5 : 2.5, "pointer-events": "none" }, tag);
     const text = el("text", { x: 0, y: 4, "text-anchor": "middle", "font-size": 16, "font-weight": "800", fill: active ? "#FFFFFF" : "#3B2840", "pointer-events": "none" }, tag);
@@ -1032,7 +1041,8 @@ function drawItem(parent, room, item) {
   if (item.id === "baby" && state.house.story && state.house.story.baby && state.house.story.baby.present) {
     const need = state.house.story.baby.need || "none";
     if (need !== "none") {
-      const bub = el("g", { transform: "translate(0, -118)", "pointer-events": "none", class: "baby-need-bubble" }, g);
+      const bubY = tagYByUid[item.uid] != null ? tagYByUid[item.uid] - 40 : -Math.round(220 * castScale("baby") * dScale) - 50;
+      const bub = el("g", { transform: "translate(0, " + bubY + ")", "pointer-events": "none", class: "baby-need-bubble", "data-anchor-y": String(bubY) }, g);
       el("circle", { cx: 0, cy: 0, r: 26, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 3.5 }, bub);
       const t = el("text", { x: 0, y: 9, "text-anchor": "middle", "font-size": 26 }, bub);
       t.textContent = BABY_NEED_ICONS[need] || "💖";
@@ -1148,7 +1158,11 @@ function framedCamera(roomId, rect) {
     if (phone) {
       const rs = state.house.rooms[def.id];
       const activeId = state.house.activeDollId || "aria";
-      const doll = rs && rs.items.find((it) => it.id === activeId);
+      // Frame the active doll if it's here, otherwise any doll/pet in this room, so rooms
+      // never open with their dolls off-screen on portrait phones.
+      const doll = rs && (rs.items.find((it) => it.id === activeId)
+        || rs.items.find((it) => isDollId(it.id) && it.kind !== "pet")
+        || rs.items.find((it) => isDollId(it.id)));
       const focus = r.x + (doll ? doll.x : r.w / 2);
       state.panWorldX = focus - visW / 2;
     } else {
@@ -1991,7 +2005,8 @@ function makeSwatchBtn(sw, surface) {
   });
   b.addEventListener("pointerdown", (e) => {
     if (!unlocked) return;
-    state.drag = { type: "swatch", surface, id: sw.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+    state.drag = { type: "swatch", surface, id: sw.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, el: b };
+    try { b.setPointerCapture(e.pointerId); } catch {}
   });
   return b;
 }
@@ -2023,7 +2038,8 @@ function makePlaceBtn(item) {
   });
   b.addEventListener("pointerdown", (e) => {
     if (!unlocked) return;
-    state.drag = { type: "decor", id: item.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+    state.drag = { type: "decor", id: item.id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, el: b };
+    try { b.setPointerCapture(e.pointerId); } catch {}
   });
   return b;
 }
@@ -2215,6 +2231,10 @@ function resortDepth(layer) {
   if (!layer) return;
   const nodes = [...layer.children].filter((n) => n.classList && n.classList.contains("item-group"));
   const order = depthSort(nodes, (n) => Number(n.getAttribute("data-foot-y")) || 0);
+  let same = order.length === nodes.length;
+  for (let i = 0; same && i < order.length; i++) if (order[i] !== nodes[i]) same = false;
+  if (same) { state.depthSkips = (state.depthSkips || 0) + 1; return; }
+  state.depthMoves = (state.depthMoves || 0) + 1;
   for (const n of order) layer.appendChild(n);
 }
 
@@ -2293,6 +2313,12 @@ function onWalkArrived() {
   }
 }
 
+
+function floorSpotForSummon(def) {
+  const y = Math.min(def.rect.h - 30, def.surfaces.floor.y + 120);
+  return { x: Math.round(def.rect.w * 0.42), y: Math.round(y) };
+}
+
 function commandWalk(dest) {
   syncWalkToActiveDoll();
   const doll = activeDollInRoom(state.house.currentRoom);
@@ -2337,7 +2363,13 @@ function handlePlayTapInner(e, pressed) {
   }
   if (e.target.closest && e.target.closest(".gallery-frame")) return;
 
-  const stationEl = e.target.closest && e.target.closest(".station-hit");
+  let stationEl = e.target.closest && e.target.closest(".station-hit");
+  // Use the station captured on pointerdown if the finger lifted just off it.
+  const pressedStation = pressed && pressed.station ? pressed.station : (state.pressStationDown || null);
+  if (!stationEl && pressedStation && !(pressed && pressed.dollUid)) {
+    stationEl = { dataset: { station: pressedStation } };
+  }
+  state.pressStationDown = null;
   let itemG = e.target.closest && e.target.closest(".item-group");
   // If the finger started on a doll/pet but lifted over something else (doll walked, jitter),
   // still treat it as a tap on that doll.
@@ -2356,6 +2388,23 @@ function handlePlayTapInner(e, pressed) {
 
   if (stationEl && stationEl.dataset.station) {
     const station = stationEl.dataset.station;
+    if (!activeDollInRoom(def.id)) {
+      // Empty room: magically bring the active doll (or Aria) in, then walk to the station.
+      const want = state.house.activeDollId || "aria";
+      const pick = (CAST_IDS.includes(want) && !(want === "baby" && !babyIsBorn(state.house)) && !isStowed(state.house, want)) ? want : "aria";
+      const who = (pick === "aria" && isStowed(state.house, "aria")) ? (drawerCast(state.house).find((id) => !isStowed(state.house, id)) || "aria") : pick;
+      const spot = floorSpotForSummon(def);
+      const brought = bringDollToRoom(state.house, state.data, who, def.id, spot.x, spot.y);
+      if (brought && brought.ok) {
+        state.house.activeDollId = who;
+        cancelWalk();
+        for (const rid of Object.keys(state.house.rooms)) refreshRoom(rid);
+        syncWalkToActiveDoll();
+        persist();
+        audio.play("sparkle.cue");
+        burst(def, spot.x, spot.y - 60, "✨");
+      }
+    }
     const anchor = stationInteractionAnchor(def, station, lx, def.surfaces.floor.y + 110);
     commandWalk({ x: anchor.x, y: anchor.y, intent: "object", targetId: station, roomId: def.id, anim: "interact" });
     return;
@@ -2492,6 +2541,9 @@ function onPointerDown(e) {
   state.press.dollId = itemG && isDollId(itemG.dataset.itemId) ? itemG.dataset.itemId : null;
   state.press.dollUid = state.press.dollId ? itemG.dataset.uid : null;
   state.press.onTag = Boolean(tagDown);
+  const stDown = e.target.closest && e.target.closest(".station-hit");
+  state.press.station = stDown && stDown.dataset.station ? stDown.dataset.station : null;
+  state.press.target = e.target;
   if (itemG) {
     const uid = itemG.dataset.uid;
     if (state.house.mode === "edit" && state.eraserActive) {
@@ -2503,7 +2555,10 @@ function onPointerDown(e) {
       }
       return;
     }
-    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, originX: null, originY: null, dollUid: isDollId(itemG.dataset.itemId) ? itemG.dataset.uid : null, onTag: Boolean(state.press && state.press.onTag) };
+    const gw = clientToWorld(e.clientX, e.clientY);
+    const gRoom = state.house.rooms[state.house.currentRoom];
+    const gItem = gRoom && gRoom.items.find((it) => it.uid === uid);
+    state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, grabDX: 0, grabDY: 0, originX: null, originY: null, dollUid: isDollId(itemG.dataset.itemId) ? itemG.dataset.uid : null, onTag: Boolean(state.press && state.press.onTag) };
     itemG.classList.add("dragging");
     state.drawerRoomDrag = isDollId(itemG.dataset.itemId) ? { dollId: itemG.dataset.itemId, moved: false } : null;
     audio.play("drag.pickup");
@@ -2529,7 +2584,7 @@ function onPointerMove(e) {
     d.lastX = e.clientX;
     return;
   }
-  const itemThreshold = d.type === "item" && isDollId(d.itemId) && state.house.mode === "play" ? DOLL_TAP_THRESHOLD : 12;
+  const itemThreshold = d.type === "item" && isDollId(d.itemId) && state.house.mode === "play" ? (d.onTag ? NAME_TAG_DRAG_THRESHOLD : DOLL_TAP_THRESHOLD) : 12;
   if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= itemThreshold) {
     if (!d.moved && d.type === "item" && isDollId(d.itemId) && state.walk && state.walk.dollId === d.itemId) cancelWalk();
     d.moved = true;
@@ -2537,6 +2592,15 @@ function onPointerMove(e) {
   }
   if (d.type === "item" && d.el && d.moved) {
     const w = clientToWorld(e.clientX, e.clientY);
+    if (!d.grabSet) {
+      d.grabSet = true;
+      const m = /translate\(\s*(-?[\d.]+)[, ]+\s*(-?[\d.]+)/.exec(d.el.getAttribute("transform") || "");
+      const sw = clientToWorld(d.startX, d.startY);
+      d.grabWX = m ? Number(m[1]) - sw.x : 0;
+      d.grabWY = m ? Number(m[2]) - sw.y : 0;
+    }
+    w.x += d.grabWX || 0;
+    w.y += d.grabWY || 0;
     const def = currentDef();
     const lx = clamp(w.x - def.rect.x, 20, def.rect.w - 20);
     let ly = clamp(w.y - def.rect.y, 40, def.rect.h - 10);
@@ -2558,7 +2622,7 @@ function onPointerUp(e) {
   const d = state.drag;
   if (!d || d.pointerId !== e.pointerId) {
     if (press && press.pointerId === e.pointerId && !press.moved && state.house && state.house.mode === "play") {
-      handlePlayTap(e);
+      handlePlayTap(e, press);
     }
     return;
   }
@@ -2569,7 +2633,7 @@ function onPointerUp(e) {
     const stageRect = $("#stage").getBoundingClientRect();
     if (!d.moved && Math.hypot(dx, dy) < PAN_TAP_THRESHOLD && d.playMode && state.house.mode === "play") {
       // A tap on empty floor (no real pan): walk the active doll to the tapped 2.5D spot.
-      handlePlayTap(e);
+      handlePlayTap(e, press && press.pointerId === e.pointerId ? press : null);
       return;
     }
     if (isPhonePortrait(stageRect) && d.moved && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) {
@@ -2582,7 +2646,7 @@ function onPointerUp(e) {
     return;
   }
   const dollTapSlop = d.type === "item" && isDollId(d.itemId) && state.house.mode === "play"
-    && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DOLL_TAP_THRESHOLD;
+    && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < (d.onTag ? NAME_TAG_DRAG_THRESHOLD : DOLL_TAP_THRESHOLD);
   const tapped = press && press.pointerId === e.pointerId && ((!press.moved && !d.moved) || (dollTapSlop && !d.moved));
 
   if (d.type === "item") {
@@ -2610,8 +2674,11 @@ function onPointerUp(e) {
       }
     }
     const w = clientToWorld(e.clientX, e.clientY);
+    w.x += d.grabWX || 0;
+    w.y += d.grabWY || 0;
     const hitRoom = roomAtWorldPoint(state.data, w.x, w.y) || currentDef();
     moveItem(state.house, state.data, d.uid, hitRoom.id, w.x - hitRoom.rect.x, w.y - hitRoom.rect.y);
+    if (isDollId(d.itemId)) syncWalkToActiveDoll();
     persist();
     refreshRoom(hitRoom.id);
     audio.play("drag.drop");
@@ -2793,8 +2860,12 @@ function bindUi() {
     if (d && d.pointerId === e.pointerId && d.type === "item" && !d.moved && isDollId(d.itemId) && state.house && state.house.mode === "play") {
       handlePlayTap(e, d);
     }
+    if (d && d.el) d.el.classList.remove("dragging");
+    document.querySelectorAll(".dragging").forEach((n) => n.classList.remove("dragging"));
+    document.querySelectorAll(".doll-card-ghost").forEach((n) => n.remove());
     state.drag = null;
     state.press = null;
+    state.drawerRoomDrag = null;
   });
   window.addEventListener("resize", layout);
 }

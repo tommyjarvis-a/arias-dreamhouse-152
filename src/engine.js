@@ -380,7 +380,7 @@ export function bringDollToRoom(house, data, dollId, roomId, x, y) {
     const others = house.rooms[roomId].items.filter((it) => CAST_IDS.includes(it.id));
     const base = floorSpot(data, roomId, undefined, undefined);
     const cands = [];
-    for (const dy of [0, -40, 40, -80]) for (const dx of [0, 130, -130, 250, -250, 370, -370]) cands.push(floorSpot(data, roomId, base.x + dx, base.y + dy));
+    for (const dy of [0, -40, 40, -80]) for (const dx of [0, 170, -170, 330, -330, 490, -490]) cands.push(floorSpot(data, roomId, base.x + dx, base.y + dy));
     const clear = (c) => others.every((o) => Math.abs(o.x - c.x) >= 110 || Math.abs(o.y - c.y) >= 50);
     spot = cands.find(clear) || cands.reduce((best, c) => {
       const d = (q) => Math.min(...others.map((o) => Math.hypot(o.x - q.x, (o.y - q.y) * 2)), 1e9);
@@ -419,7 +419,32 @@ export function stowDoll(house, dollId) {
  * Repairs duplicates (e.g. after Reset Room restored a doll that lives elsewhere or is stowed),
  * un-stows a baby that is not born, and re-homes missing dolls.
  */
+// Props that used to float (old default spots) get seated on their surface, unless the player moved them.
+const PROP_RESEAT = [
+  ["coffee_shop", "coffee-cup", 420, 430, 520, 292],
+  ["coffee_shop", "cream-jug", 560, 430, 640, 292],
+  ["coffee_shop", "sugar-bowl", 680, 430, 735, 292],
+  ["coffee_shop", "whipped-cream", 800, 430, 985, 300],
+  ["doctors_office", "stethoscope-prop", 230, 465, 84, 340],
+  ["doctors_office", "thermometer-prop", 320, 465, 55, 352],
+  ["doctors_office", "bandage-prop", 410, 465, 112, 356],
+  ["sports_zone", "baseball-bat", 1120, 550, 1290, 520],
+  ["coffee_shop", "leo", 1180, 535, 1060, 560]
+];
+export function reseatProps(house) {
+  if (!house || !house.rooms) return house;
+  for (const [rid, id, ox, oy, nx, ny] of PROP_RESEAT) {
+    const room = house.rooms[rid];
+    if (!room || !Array.isArray(room.items)) continue;
+    for (const it of room.items) {
+      if (it.id === id && Math.abs(it.x - ox) < 1 && Math.abs(it.y - oy) < 1) { it.x = nx; it.y = ny; }
+    }
+  }
+  return house;
+}
+
 export function reconcileCast(house, data) {
+  reseatProps(house);
   if (!house || !house.rooms) return house;
   const list = drawerList(house);
   const born = babyIsBorn(house);

@@ -223,10 +223,13 @@ html, body {
   align-items: center;
   gap: 10px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 4px;  /* Horizontal swipes scroll the tray; vertical drags stay pointer events so a
+     swatch/decor can be dragged up into the room without pointercancel. */
+  touch-action: pan-x;
 }
 
 .swatch-btn {
+  touch-action: pan-x;
   min-width: var(--btn);
   min-height: var(--btn);
   border-radius: 18px;
@@ -743,5 +746,19 @@ html, body {
 }
 @media (min-width: 601px), (orientation: landscape) {
   /* Keep the drawer pull tab above the bottom station dock on tablets/desktop. */
-  .doll-drawer-tab { bottom: 100px; top: auto; right: 10px; }
+  .doll-drawer-tab { bottom: 215px; top: auto; right: 10px; }
+}
+
+/* Pan arrows sit low, just above the station dock, so they never cover doll heads or stations. */
+.edge-arrow { top: auto; bottom: 150px; transform: none; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .edge-arrow { bottom: 170px; }
+  .welcome-credit {
+    top: calc(78px + env(safe-area-inset-top, 0px));
+    background: #FFF8F0;
+    color: #5A2340;
+    border: 2px solid #FF8AC4;
+    box-shadow: 0 2px 6px rgba(59, 40, 64, 0.25);
+    opacity: 1;
+  }
 }

@@ -236,7 +236,7 @@ export function furnitureSvg(roomId, state = {}) {
         </g>
         <!-- Outdoor door hint -->
         <g class="station-hit" data-station="outdoor_door" style="cursor:pointer">
-          <rect x="46" y="266" width="118" height="184" rx="18" fill="#7CE0B8" stroke="#FFF8F0" stroke-width="6"/>
+          <rect x="150" y="120" width="250" height="330" rx="18" fill="transparent" pointer-events="all"/>
           <text x="105" y="362" text-anchor="middle" font-size="40">🌳</text>
         </g>
       `;
@@ -387,31 +387,25 @@ export function furnitureSvg(roomId, state = {}) {
         <circle cx="1320" cy="96" r="52" fill="#FFD55E"/>
         <ellipse cx="320" cy="108" rx="90" ry="36" fill="#FFF8F0" opacity="0.9"/>
         <ellipse cx="860" cy="92" rx="108" ry="38" fill="#FFF8F0" opacity="0.9"/>
-        <!-- Slide -->
+        <!-- Slide (left) -->
         <g class="station-hit" data-station="slide" style="cursor:pointer">
-          <rect x="120" y="200" width="24" height="250" rx="8" fill="#FF5CA8" stroke="#3B2840" stroke-width="2.5"/>
-          <path d="M144 220 Q260 240 370 436 L336 446 Q230 272 144 252 Z" fill="#FFD55E" stroke="#3B2840" stroke-width="3"/>
-          <text x="245" y="352" text-anchor="middle" font-size="36">🛝</text>
+          <rect x="175" y="295" width="355" height="270" rx="24" fill="transparent" pointer-events="all"/>
         </g>
-        <!-- Swings + Baby Swing -->
-        <g class="station-hit" data-station="swings" style="cursor:pointer">
-          <path d="M460 446 L520 180 L760 180 L820 446" fill="none" stroke="#FF5CA8" stroke-width="12" stroke-linecap="round"/>
-          <line x1="590" y1="184" x2="590" y2="354" stroke="#3B2840" stroke-width="3"/>
-          <rect x="562" y="354" width="56" height="16" rx="8" fill="#5CD4E8" stroke="#3B2840" stroke-width="2.5"/>
-          <line x1="696" y1="184" x2="696" y2="348" stroke="#3B2840" stroke-width="3"/>
-          <rect x="668" y="340" width="56" height="34" rx="12" fill="#FFD6EA" stroke="#FF5CA8" stroke-width="3"/>
-          <text x="696" y="366" text-anchor="middle" font-size="22">👶</text>
-        </g>
-        <!-- Sandbox -->
-        <g class="station-hit" data-station="sandbox" style="cursor:pointer">
-          <rect x="880" y="392" width="260" height="86" rx="22" fill="#D9A46E" stroke="#3B2840" stroke-width="3"/>
-          <rect x="898" y="406" width="224" height="58" rx="16" fill="#FFEAA0"/>
-          <text x="1010" y="446" text-anchor="middle" font-size="34">🏖️⭐</text>
-        </g>
-        <!-- Seesaw -->
+        <!-- Seesaw (centre) -->
         <g class="station-hit" data-station="seesaw" style="cursor:pointer">
-          <polygon points="1290,456 1254,496 1326,496" fill="#FF5CA8" stroke="#3B2840" stroke-width="2.5"/>
-          <rect x="1166" y="436" width="248" height="20" rx="10" fill="#7CE0B8" stroke="#3B2840" stroke-width="2.5" transform="rotate(-8 1290 446)"/>
+          <rect x="530" y="300" width="300" height="205" rx="24" fill="transparent" pointer-events="all"/>
+        </g>
+        <!-- Swings (pink seat, left of the A-frame) -->
+        <g class="station-hit" data-station="swings" style="cursor:pointer">
+          <rect x="735" y="55" width="235" height="350" rx="24" fill="transparent" pointer-events="all"/>
+        </g>
+        <!-- Baby swing (bucket seat, right of the A-frame) -->
+        <g class="station-hit" data-station="baby_swing" style="cursor:pointer">
+          <rect x="972" y="55" width="250" height="345" rx="24" fill="transparent" pointer-events="all"/>
+        </g>
+        <!-- Sandbox (bottom right) -->
+        <g class="station-hit" data-station="sandbox" style="cursor:pointer">
+          <rect x="995" y="400" width="420" height="160" rx="24" fill="transparent" pointer-events="all"/>
         </g>
       `;
     case "sports_zone":

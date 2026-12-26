@@ -193,26 +193,26 @@
         {
           "id": "coffee-cup",
           "kind": "prop",
-          "x": 420,
-          "y": 430
+          "x": 520,
+          "y": 292
         },
         {
           "id": "cream-jug",
           "kind": "prop",
-          "x": 560,
-          "y": 430
+          "x": 640,
+          "y": 292
         },
         {
           "id": "sugar-bowl",
           "kind": "prop",
-          "x": 680,
-          "y": 430
+          "x": 735,
+          "y": 292
         },
         {
           "id": "whipped-cream",
           "kind": "prop",
-          "x": 800,
-          "y": 430
+          "x": 985,
+          "y": 300
         },
         {
           "id": "leo",
@@ -436,20 +436,20 @@
         {
           "id": "stethoscope-prop",
           "kind": "prop",
-          "x": 230,
-          "y": 465
+          "x": 84,
+          "y": 340
         },
         {
           "id": "thermometer-prop",
           "kind": "prop",
-          "x": 320,
-          "y": 465
+          "x": 55,
+          "y": 352
         },
         {
           "id": "bandage-prop",
           "kind": "prop",
-          "x": 410,
-          "y": 465
+          "x": 112,
+          "y": 356
         }
       ]
     },
@@ -551,8 +551,8 @@
         {
           "id": "baseball-bat",
           "kind": "prop",
-          "x": 1120,
-          "y": 550
+          "x": 1290,
+          "y": 520
         }
       ]
     }
