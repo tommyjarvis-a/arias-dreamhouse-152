@@ -26,6 +26,8 @@ const state = {
   house: null,
   version: VERSION_FALLBACK,
   swCache: "dreamhouse152-v0.1.0",
+  swPackCache: null,
+  swStatus: "pending",
   drag: null,
   camera: { x: 0, y: 0, scale: 1 },
   pan: null
@@ -71,12 +73,40 @@ async function boot() {
   exposeDebug();
 }
 
+function askCacheInfo(worker) {
+  return new Promise((resolve) => {
+    if (!worker || typeof MessageChannel === "undefined") { resolve(null); return; }
+    const ch = new MessageChannel();
+    const timer = setTimeout(() => resolve(null), 2000);
+    ch.port1.onmessage = (ev) => { clearTimeout(timer); resolve(ev.data || null); };
+    try { worker.postMessage({ type: "GET_CACHE_INFO" }, [ch.port2]); } catch { clearTimeout(timer); resolve(null); }
+  });
+}
+
+async function refreshSwCache() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const worker = navigator.serviceWorker.controller || (reg && reg.active);
+    const info = await askCacheInfo(worker);
+    if (info && info.shell) {
+      state.swCache = info.shell;
+      state.swPackCache = info.packs || null;
+      state.swStatus = info.active ? "active" : "installed";
+    } else if (worker) {
+      state.swStatus = "registered";
+    }
+  } catch { /* debug only */ }
+}
+
 function registerSw() {
-  if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("sw.js").then((reg) => {
+  if (!("serviceWorker" in navigator)) { state.swStatus = "unsupported"; return; }
+  navigator.serviceWorker.register("sw.js").then(async (reg) => {
     const sw = reg.active || reg.waiting || reg.installing;
-    if (sw) state.swCache = "dreamhouse152-v" + state.version;
-  }).catch(() => {});
+    if (sw) { state.swCache = "dreamhouse152-shell-v" + state.version; state.swStatus = "registered"; }
+    try { await navigator.serviceWorker.ready; } catch {}
+    await refreshSwCache();
+  }).catch(() => { state.swStatus = "failed"; });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { refreshSwCache(); });
 }
 
 function persist() {
@@ -859,6 +889,9 @@ function exposeDebug() {
         muted: state.house.muted,
         version: state.version,
         swCache: state.swCache,
+        swPackCache: state.swPackCache,
+        swStatus: state.swStatus,
+        audioState: audio.getAudioState(),
         rooms: Object.freeze(Object.fromEntries(Object.entries(state.house.rooms).map(([id, r]) => [id, Object.freeze({ wall: r.wall, floor: r.floor })])))
       });
     }
