@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "formats": [
+    "m4a",
+    "mp3"
+  ],
+  "note": "status pending means the file is not in the repo yet; the audio manager uses a Web Audio micro-SFX fallback and does not request the file. Set status to ready when both files are dropped in.",
+  "events": {
+    "ui.tap": {
+      "m4a": "assets/audio/sfx/ui_tap.m4a",
+      "mp3": "assets/audio/sfx/ui_tap.mp3",
+      "status": "pending"
+    },
+    "drag.pickup": {
+      "m4a": "assets/audio/sfx/drag_pickup.m4a",
+      "mp3": "assets/audio/sfx/drag_pickup.mp3",
+      "status": "pending"
+    },
+    "drag.drop": {
+      "m4a": "assets/audio/sfx/drag_drop.m4a",
+      "mp3": "assets/audio/sfx/drag_drop.mp3",
+      "status": "pending"
+    },
+    "paint.apply": {
+      "m4a": "assets/audio/sfx/paint_apply.m4a",
+      "mp3": "assets/audio/sfx/paint_apply.mp3",
+      "status": "pending"
+    },
+    "room.reset": {
+      "m4a": "assets/audio/sfx/room_reset.m4a",
+      "mp3": "assets/audio/sfx/room_reset.mp3",
+      "status": "pending"
+    },
+    "sparkle.cue": {
+      "m4a": "assets/audio/sfx/sparkle_cue.m4a",
+      "mp3": "assets/audio/sfx/sparkle_cue.mp3",
+      "status": "pending"
+    },
+    "bake.ding": {
+      "m4a": "assets/audio/sfx/bake_ding.m4a",
+      "mp3": "assets/audio/sfx/bake_ding.mp3",
+      "status": "pending"
+    },
+    "pool.splash": {
+      "m4a": "assets/audio/sfx/pool_splash.m4a",
+      "mp3": "assets/audio/sfx/pool_splash.mp3",
+      "status": "pending"
+    },
+    "salon.snip": {
+      "m4a": "assets/audio/sfx/salon_snip.m4a",
+      "mp3": "assets/audio/sfx/salon_snip.mp3",
+      "status": "pending"
+    },
+    "photo.shutter": {
+      "m4a": "assets/audio/sfx/photo_shutter.m4a",
+      "mp3": "assets/audio/sfx/photo_shutter.mp3",
+      "status": "pending"
+    }
+  },
+  "music": {
+    "bgm.pool-garden": {
+      "m4a": "assets/audio/music/pool-garden.m4a",
+      "mp3": "assets/audio/music/pool-garden.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.bedroom-dressup": {
+      "m4a": "assets/audio/music/bedroom-dressup.m4a",
+      "mp3": "assets/audio/music/bedroom-dressup.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.living-lounge": {
+      "m4a": "assets/audio/music/living-lounge.m4a",
+      "mp3": "assets/audio/music/living-lounge.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "bgm.kitchen-bakery": {
+      "m4a": "assets/audio/music/kitchen-bakery.m4a",
+      "mp3": "assets/audio/music/kitchen-bakery.mp3",
+      "loop": true,
+      "status": "pending"
+    }
+  },
+  "stems": {
+    "mixer.drums": {
+      "m4a": "assets/audio/stems/mixer_drums.m4a",
+      "mp3": "assets/audio/stems/mixer_drums.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "mixer.bass": {
+      "m4a": "assets/audio/stems/mixer_bass.m4a",
+      "mp3": "assets/audio/stems/mixer_bass.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "mixer.melody": {
+      "m4a": "assets/audio/stems/mixer_melody.m4a",
+      "mp3": "assets/audio/stems/mixer_melody.mp3",
+      "loop": true,
+      "status": "pending"
+    },
+    "mixer.sparkle": {
+      "m4a": "assets/audio/stems/mixer_sparkle.m4a",
+      "mp3": "assets/audio/stems/mixer_sparkle.mp3",
+      "loop": true,
+      "status": "pending"
+    }
+  }
+}

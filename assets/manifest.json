@@ -1,0 +1,250 @@
+{
+  "schema": 1,
+  "status": "placeholder",
+  "note": "Prototype draws vector placeholders. Drop final WebP files at these paths and set status to ready; the loader will use them with zero code changes once wired. Anchor is bottom-center unless noted.",
+  "format": "webp",
+  "anchor": {
+    "x": 0.5,
+    "y": 1,
+    "name": "bottom-center"
+  },
+  "characters": {
+    "aria": {
+      "src": "assets/characters/aria.webp",
+      "w": 512,
+      "h": 1024,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "friend-mint": {
+      "src": "assets/characters/friend-mint.webp",
+      "w": 512,
+      "h": 1024,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "friend-braids": {
+      "src": "assets/characters/friend-braids.webp",
+      "w": 512,
+      "h": 1024,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "puppy": {
+      "src": "assets/characters/puppy.webp",
+      "w": 512,
+      "h": 512,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "kitten": {
+      "src": "assets/characters/kitten.webp",
+      "w": 512,
+      "h": 512,
+      "anchor": [
+        0.5,
+        1
+      ]
+    }
+  },
+  "props": {
+    "cupcake": {
+      "src": "assets/props/cupcake.webp",
+      "w": 256,
+      "h": 320,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "mixing-bowl": {
+      "src": "assets/props/mixing-bowl.webp",
+      "w": 320,
+      "h": 256,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "hairbrush": {
+      "src": "assets/props/hairbrush.webp",
+      "w": 192,
+      "h": 384,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "hair-dryer": {
+      "src": "assets/props/hair-dryer.webp",
+      "w": 320,
+      "h": 320,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "beach-ball": {
+      "src": "assets/props/beach-ball.webp",
+      "w": 320,
+      "h": 320,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "watering-can": {
+      "src": "assets/props/watering-can.webp",
+      "w": 384,
+      "h": 320,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "guitar": {
+      "src": "assets/props/guitar.webp",
+      "w": 256,
+      "h": 512,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "teddy": {
+      "src": "assets/props/teddy.webp",
+      "w": 320,
+      "h": 320,
+      "anchor": [
+        0.5,
+        1
+      ]
+    }
+  },
+  "decor": {
+    "plant": {
+      "src": "assets/decor/plant.webp",
+      "w": 320,
+      "h": 448,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "lamp": {
+      "src": "assets/decor/lamp.webp",
+      "w": 256,
+      "h": 448,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "pillow": {
+      "src": "assets/decor/pillow.webp",
+      "w": 320,
+      "h": 256,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    "flamingo": {
+      "src": "assets/decor/flamingo.webp",
+      "w": 384,
+      "h": 320,
+      "anchor": [
+        0.5,
+        1
+      ]
+    }
+  },
+  "rooms": {
+    "pool-garden": {
+      "background": {
+        "src": "assets/rooms/pool-garden/background.webp",
+        "w": 1960,
+        "h": 620
+      },
+      "furniture": {
+        "src": "assets/rooms/pool-garden/furniture.webp",
+        "w": 1960,
+        "h": 620,
+        "anchor": [
+          0.5,
+          1
+        ]
+      },
+      "foreground": {
+        "src": "assets/rooms/pool-garden/foreground.webp",
+        "w": 1960,
+        "h": 620
+      }
+    },
+    "bedroom-dressup": {
+      "background": {
+        "src": "assets/rooms/bedroom-dressup/background.webp",
+        "w": 1960,
+        "h": 620
+      },
+      "furniture": {
+        "src": "assets/rooms/bedroom-dressup/furniture.webp",
+        "w": 1960,
+        "h": 620
+      },
+      "foreground": {
+        "src": "assets/rooms/bedroom-dressup/foreground.webp",
+        "w": 1960,
+        "h": 620
+      }
+    },
+    "living-lounge": {
+      "background": {
+        "src": "assets/rooms/living-lounge/background.webp",
+        "w": 980,
+        "h": 640
+      },
+      "furniture": {
+        "src": "assets/rooms/living-lounge/furniture.webp",
+        "w": 980,
+        "h": 640
+      },
+      "foreground": {
+        "src": "assets/rooms/living-lounge/foreground.webp",
+        "w": 980,
+        "h": 640
+      }
+    },
+    "kitchen-bakery": {
+      "background": {
+        "src": "assets/rooms/kitchen-bakery/background.webp",
+        "w": 980,
+        "h": 640
+      },
+      "furniture": {
+        "src": "assets/rooms/kitchen-bakery/furniture.webp",
+        "w": 980,
+        "h": 640
+      },
+      "foreground": {
+        "src": "assets/rooms/kitchen-bakery/foreground.webp",
+        "w": 980,
+        "h": 640
+      }
+    }
+  },
+  "thumbs": {
+    "pool-garden": "assets/rooms/pool-garden/thumb.webp",
+    "bedroom-dressup": "assets/rooms/bedroom-dressup/thumb.webp",
+    "living-lounge": "assets/rooms/living-lounge/thumb.webp",
+    "kitchen-bakery": "assets/rooms/kitchen-bakery/thumb.webp"
+  }
+}

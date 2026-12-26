@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#FF5CA8">
+  <title>Aria's Dreamhouse 152</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body data-mode="play">
+  <div id="app">
+    <header id="hud">
+      <button type="button" id="house-map-btn" class="kid-btn" data-testid="house-map" aria-label="House map">🏡</button>
+      <div class="hud-spacer"></div>
+      <button type="button" id="edit-mode-toggle" class="kid-btn" data-testid="edit-mode-toggle" aria-label="Decorate" aria-pressed="false">🖌️</button>
+      <button type="button" id="room-reset" class="kid-btn" data-testid="room-reset" aria-label="Tidy room">✨</button>
+      <button type="button" id="audio-mute" class="kid-btn" data-testid="audio-mute" aria-label="Sound" aria-pressed="false">🔊</button>
+      <span id="app-version" data-testid="app-version">0.1.0-proto</span>
+    </header>
+
+    <main id="stage" data-testid="stage">
+      <svg id="scene" xmlns="http://www.w3.org/2000/svg" aria-label="Dollhouse">
+        <g id="world"></g>
+      </svg>
+      <nav id="elevator-shaft" data-testid="elevator" aria-label="Glowing pink elevator">
+        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="roof" data-testid="elevator-roof" aria-label="Rooftop Pool & Garden Terrace">🌴</button>
+        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="upper" data-testid="elevator-upper" aria-label="Aria's Bedroom">🛏️</button>
+        <button type="button" class="kid-btn floor-btn elev-btn" data-floor="ground" data-testid="elevator-ground" aria-label="Downstairs">🛋️</button>
+      </nav>
+    </main>
+
+    <section id="edit-drawer" hidden aria-label="Decorate drawer">
+      <div class="drawer-row" id="wall-swatches" aria-label="Wall colors"></div>
+      <div class="drawer-row" id="floor-swatches" aria-label="Floor colors"></div>
+      <div class="drawer-row" id="decor-swatches" aria-label="Decor"></div>
+    </section>
+  </div>
+
+  <div id="map-modal" class="modal" hidden>
+    <div class="modal-card map-card">
+      <button type="button" id="map-close" class="kid-btn close-btn" data-testid="map-close" aria-label="Close map">✖️</button>
+      <div id="map-grid" class="map-grid"></div>
+    </div>
+  </div>
+
+  <div id="whats-new" class="modal" hidden>
+    <div class="modal-card whats-card">
+      <div class="whats-hero">🏠✨</div>
+      <ul id="whats-new-list"></ul>
+      <button type="button" id="whats-new-close" class="kid-btn big-ok" data-testid="whats-new-close" aria-label="Play">💖</button>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
