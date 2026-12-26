@@ -147,7 +147,9 @@ async function boot() {
   state.house = await loadHouseAsync(state.data);
   audio.setMuted(Boolean(state.house.muted));
   audio.bindUnlock();
-  audio.loadManifest().catch(() => null);
+  audio.loadManifest().then(() => {
+    if (state.house) audio.setRoomBgm(state.house.currentRoom, 400).catch(() => null);
+  }).catch(() => null);
 
   await loadGalleryDrawings();
   renderWorld();
@@ -496,7 +498,7 @@ function jumpFloor(floor) {
   const rooms = roomsOnFloor(floor);
   if (!rooms.length) return;
   goToRoom(rooms[0].id, true);
-  audio.play("ui.tap");
+  audio.play("elevator.ding");
 }
 
 function panFloor(delta) {
@@ -739,18 +741,21 @@ function renderCoffeeDock(dock) {
   pill.appendChild(btn("🥛", "coffee-cream", () => {
     if (c.stage === "idle") brewCoffee(c);
     addCoffeeTopping(c, "cream");
+    audio.play("kitchen.mix");
     renderStationDock();
   }, c.toppings.includes("cream") ? "active" : ""));
 
   pill.appendChild(btn("🍬", "coffee-sugar", () => {
     if (c.stage === "idle") brewCoffee(c);
     addCoffeeTopping(c, "sugar");
+    audio.play("kitchen.mix");
     renderStationDock();
   }, c.toppings.includes("sugar") ? "active" : ""));
 
   pill.appendChild(btn("🍦", "coffee-whipped", () => {
     if (c.stage === "idle") brewCoffee(c);
     addCoffeeTopping(c, "whipped");
+    audio.play("kitchen.mix");
     renderStationDock();
   }, c.toppings.includes("whipped") ? "active" : ""));
 
@@ -788,12 +793,13 @@ function renderFlowerDock(dock) {
   order.textContent = "🙂 " + wantIcons;
   pill.appendChild(order);
 
-  pill.appendChild(btn("🌷", "flower-stem-pink", () => { pickFlowerStem(f, "pink"); renderStationDock(); }));
-  pill.appendChild(btn("🌻", "flower-stem-yellow", () => { pickFlowerStem(f, "yellow"); renderStationDock(); }));
-  pill.appendChild(btn("🪻", "flower-stem-lavender", () => { pickFlowerStem(f, "lavender"); renderStationDock(); }));
+  pill.appendChild(btn("🌷", "flower-stem-pink", () => { pickFlowerStem(f, "pink"); audio.play("sfx_edit_paint_swish"); renderStationDock(); }));
+  pill.appendChild(btn("🌻", "flower-stem-yellow", () => { pickFlowerStem(f, "yellow"); audio.play("sfx_edit_paint_swish"); renderStationDock(); }));
+  pill.appendChild(btn("🪻", "flower-stem-lavender", () => { pickFlowerStem(f, "lavender"); audio.play("sfx_edit_paint_swish"); renderStationDock(); }));
   pill.appendChild(btn("🎀", "flower-wrap", () => {
     if (!f.stems.length) pickFlowerStem(f, "pink");
     wrapBouquet(f);
+    audio.play("sfx_edit_place");
     showCelebration("💐🎀");
     renderStationDock();
   }, f.stage === "wrapped" ? "active" : ""));
@@ -1030,6 +1036,7 @@ function bindEaselCanvas() {
       return;
     }
     state.easel.drawing = true;
+    audio.play("sfx_edit_paint_swish");
     ctx.strokeStyle = state.easel.color;
     ctx.lineWidth = state.easel.size;
     ctx.beginPath();

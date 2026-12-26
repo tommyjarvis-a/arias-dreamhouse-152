@@ -72,7 +72,16 @@ export class AudioManager {
     this.bgmKey = null;
     this.activeBgm = null; // room id or key of the audible BGM (null while pending/silent)
     this.master = null;
+    this.limiter = null;
+    this.musicBus = null;
+    this.sfxBus = null;
     this.sfxVoices = 0;
+    this._lastTake = new Map();
+    this._groupVoices = new Map();
+    this._themeRoom = null;
+    this._themeStarted = false;
+    this._themeStartAt = 0;
+    this._themeStarting = null;
     this.stems = new Map();
     this._unlockBound = false;
     this._preferM4a = null;
@@ -89,6 +98,7 @@ export class AudioManager {
       if (!json || typeof json !== "object") { this.manifestLoaded = false; return null; }
       this.manifest = json;
       this.manifestLoaded = true;
+      if (this._themeRoom && this.unlocked) this.applyRoomStems(this._themeRoom).catch(() => {});
       return this.manifest;
     } catch {
       this.manifestLoaded = false;
@@ -101,14 +111,34 @@ export class AudioManager {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return null;
     try {
-      this.ctx = new AC();
+      this.ctx = new AC({ sampleRate: 48000 });
     } catch {
-      this.ctx = null;
-      return null;
+      try { this.ctx = new AC(); }
+      catch { this.ctx = null; return null; }
     }
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 1;
-    this.master.connect(this.ctx.destination);
+    this.musicBus = this.ctx.createGain();
+    this.sfxBus = this.ctx.createGain();
+    this.musicBus.gain.value = 0.75;
+    this.sfxBus.gain.value = 0.9;
+    this.musicBus.connect(this.master);
+    this.sfxBus.connect(this.master);
+    // Master safety limiter from AUDIO_SPEC.md: threshold -2 dB, knee 6, ratio 12.
+    if (typeof this.ctx.createDynamicsCompressor === "function") {
+      this.limiter = this.ctx.createDynamicsCompressor();
+      try {
+        this.limiter.threshold.value = -2;
+        this.limiter.knee.value = 6;
+        this.limiter.ratio.value = 12;
+        this.limiter.attack.value = 0.002;
+        this.limiter.release.value = 0.08;
+      } catch { /* older implementations */ }
+      this.master.connect(this.limiter);
+      this.limiter.connect(this.ctx.destination);
+    } else {
+      this.master.connect(this.ctx.destination);
+    }
     try {
       this.ctx.addEventListener?.("statechange", () => {
         if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") {
@@ -178,6 +208,7 @@ export class AudioManager {
     } catch {
       this.unlocked = false;
     }
+    if (this.unlocked && this._themeRoom) this.applyRoomStems(this._themeRoom).catch(() => {});
     return this.unlocked;
   }
 
@@ -258,6 +289,30 @@ export class AudioManager {
     return buf;
   }
 
+  takeList(entry) {
+    if (!entry || !Array.isArray(entry.takes) || !entry.takes.length) return entry ? [entry] : [];
+    return entry.takes.filter((t) => t && typeof t === "object");
+  }
+
+  /** No-immediate-repeat take picker. Returns the chosen take index. */
+  pickTakeIndex(groupId, count) {
+    if (count <= 1) return 0;
+    const last = this._lastTake.has(groupId) ? this._lastTake.get(groupId) : -1;
+    let idx = Math.floor(Math.random() * count);
+    if (idx === last) idx = (idx + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    this._lastTake.set(groupId, idx);
+    return idx;
+  }
+
+  async bufferForTake(cacheKey, takeEntry) {
+    if (this.buffers.has(cacheKey)) return this.buffers.get(cacheKey);
+    const candidates = audioCandidates(takeEntry, this.prefersM4a());
+    if (!candidates.length) return null;
+    const buf = await this.decodeFrom(candidates);
+    if (buf) this.buffers.set(cacheKey, buf);
+    return buf;
+  }
+
   play(key) {
     if (this.muted) return;
     const ctx = this.ensureContext();
@@ -265,9 +320,21 @@ export class AudioManager {
     if (ctx.state !== "running" && this.unlocked) {
       try { ctx.resume().catch(() => {}); } catch { /* ignore */ }
     }
-    this.bufferFor(key).then((buf) => {
+    const found = this.findEntry(key, ["events"]);
+    const entry = found && found.entry;
+    const status = entry && entry.status !== undefined ? entry.status : (entry ? "ready" : "pending");
+    if (!entry || status !== "ready") {
+      try { this.synth(key); } catch { /* ignore */ }
+      return;
+    }
+    const takes = this.takeList(entry);
+    const groupId = entry.group || key;
+    const idx = this.pickTakeIndex(groupId, takes.length);
+    const take = takes[idx] || entry;
+    const cacheKey = (take.m4a || take.mp3 || key) + "|" + idx;
+    this.bufferForTake(cacheKey, { ...take, status: "ready" }).then((buf) => {
       if (this.muted) return;
-      if (buf) this.playBuffer(buf);
+      if (buf) this.playBuffer(buf, entry, groupId);
       else this.synth(key);
     }).catch(() => { try { this.synth(key); } catch { /* ignore */ } });
   }
@@ -277,15 +344,29 @@ export class AudioManager {
     return this.play(cueId);
   }
 
-  playBuffer(buf) {
+  playBuffer(buf, entry = null, groupId = "sfx") {
     const ctx = this.ctx;
     if (!ctx || this.muted) return;
     if (this.sfxVoices >= MAX_SFX_VOICES) return; // rapid kid tapping: drop extras instead of clipping
+    const maxVoices = entry && Number.isFinite(entry.maxVoices) ? entry.maxVoices : MAX_SFX_VOICES;
+    const groupCount = this._groupVoices.get(groupId) || 0;
+    if (groupCount >= maxVoices) return;
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(this.master);
+    const rate = 0.975 + Math.random() * 0.05; // ±2.5%
+    try { src.playbackRate.value = rate; } catch { /* ignore */ }
+    const g = ctx.createGain();
+    const base = entry && Number.isFinite(entry.defaultGain) ? entry.defaultGain : 1;
+    const db = -1 + Math.random() * 2; // ±1 dB
+    g.gain.value = base * Math.pow(10, db / 20);
+    src.connect(g);
+    g.connect(this.sfxBus || this.master);
     this.sfxVoices++;
-    src.onended = () => { this.sfxVoices = Math.max(0, this.sfxVoices - 1); };
+    this._groupVoices.set(groupId, groupCount + 1);
+    src.onended = () => {
+      this.sfxVoices = Math.max(0, this.sfxVoices - 1);
+      this._groupVoices.set(groupId, Math.max(0, (this._groupVoices.get(groupId) || 1) - 1));
+    };
     src.start();
   }
 
@@ -303,7 +384,7 @@ export class AudioManager {
     gain.gain.exponentialRampToValueAtTime(spec.gain, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + spec.dur);
     osc.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.sfxBus || this.master);
     osc.start(now);
     osc.stop(now + spec.dur + 0.02);
     if (key === "bake.ding" || key === "sparkle.cue" || key === "room.reset") {
@@ -315,7 +396,7 @@ export class AudioManager {
       g2.gain.exponentialRampToValueAtTime(spec.gain * 0.7, now + 0.08);
       g2.gain.exponentialRampToValueAtTime(0.0001, now + spec.dur + 0.08);
       osc2.connect(g2);
-      g2.connect(this.master);
+      g2.connect(this.sfxBus || this.master);
       osc2.start(now + 0.05);
       osc2.stop(now + spec.dur + 0.1);
     }
@@ -372,9 +453,84 @@ export class AudioManager {
   /** Room BGM crossfade. Accepts a room id ("kitchen-bakery") or a music key ("bgm.kitchen-bakery"). */
   setRoomBgm(roomId, fadeMs = 800) {
     if (typeof roomId !== "string" || !roomId) return Promise.resolve();
+    const room = roomId.startsWith("bgm.") ? roomId.slice(4) : roomId;
+    const theme = this.manifest && this.manifest.mainTheme;
+    if (theme && theme.roomStemPresets && theme.roomStemPresets[room]) {
+      this._themeRoom = room;
+      return this.applyRoomStems(room).catch(() => {});
+    }
     const key = roomId.startsWith("bgm.") ? roomId : "bgm." + roomId;
     const ms = Number.isFinite(fadeMs) ? Math.max(0, fadeMs) : 800;
     return this.crossfadeTo(key, ms / 1000).catch(() => {});
+  }
+
+  themeStemKeys() {
+    const theme = this.manifest && this.manifest.mainTheme;
+    return theme && Array.isArray(theme.stems) ? theme.stems : [];
+  }
+
+  async applyRoomStems(roomId) {
+    const theme = this.manifest && this.manifest.mainTheme;
+    if (!theme || !theme.roomStemPresets) return false;
+    const preset = new Set(theme.roomStemPresets[roomId] || []);
+    const keys = this.themeStemKeys();
+    if (!keys.length) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    // Don't start audible stems until the first gesture unlocks audio.
+    if (!this.unlocked && ctx.state !== "running") {
+      this._themeRoom = roomId;
+      return false;
+    }
+    if (this._themeStarting) await this._themeStarting;
+    if (!this._themeStarted) {
+      this._themeStarting = this.startThemeTogether(keys);
+      try { await this._themeStarting; } finally { this._themeStarting = null; }
+    }
+    const fadeMs = Number(theme.stemFadeMs) || 80;
+    for (const key of keys) {
+      if (!this.stems.has(key)) continue;
+      this.setStemGain(key, preset.has(key) ? 1 : 0, fadeMs);
+    }
+    this.activeBgm = this._themeStarted ? "dreamhouse_main" : null;
+    this.bgmKey = this.activeBgm;
+    return this._themeStarted;
+  }
+
+  async startThemeTogether(keys) {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    const decoded = [];
+    for (const key of keys) {
+      const found = this.findEntry(key, ["stems"]);
+      const candidates = audioCandidates(found && found.entry, this.prefersM4a());
+      if (!candidates.length) continue;
+      const buf = await this.decodeFrom(candidates);
+      if (buf) decoded.push({ key, buf, entry: found.entry });
+    }
+    if (!decoded.length) return false;
+    const when = ctx.currentTime + 0.05;
+    this._themeStartAt = when;
+    for (const item of decoded) {
+      if (this.stems.has(item.key)) continue;
+      try {
+        const src = ctx.createBufferSource();
+        const g = ctx.createGain();
+        src.buffer = item.buf;
+        src.loop = true;
+        const loopStart = Number(item.entry.loopStart);
+        const loopEnd = Number(item.entry.loopEnd);
+        if (Number.isFinite(loopStart)) src.loopStart = loopStart;
+        if (Number.isFinite(loopEnd)) src.loopEnd = Math.min(loopEnd, item.buf.duration || loopEnd);
+        g.gain.value = 0.0001;
+        src.connect(g);
+        g.connect(this.musicBus || this.master);
+        src.start(when);
+        this.stems.set(item.key, { src, gain: g });
+      } catch { /* non-fatal */ }
+    }
+    this._themeStarted = [...this.stems.keys()].some((k) => k.startsWith("dreamhouse."));
+    return this._themeStarted;
   }
 
   stopBgm(fadeMs = 400) {
@@ -402,13 +558,22 @@ export class AudioManager {
       const g = ctx.createGain();
       src.buffer = buf;
       src.loop = !found.entry || found.entry.loop !== false;
+      const loopStart = Number(found.entry && found.entry.loopStart);
+      const loopEnd = Number(found.entry && found.entry.loopEnd);
+      if (Number.isFinite(loopStart)) src.loopStart = loopStart;
+      if (Number.isFinite(loopEnd)) src.loopEnd = Math.min(loopEnd, buf.duration || loopEnd);
       g.gain.value = Math.max(0, Math.min(1, gain));
       src.connect(g);
-      g.connect(this.master);
-      // Align to the loop grid so stems stay in sync.
-      const dur = buf.duration || 1;
-      const offset = ctx.currentTime % dur;
-      src.start(0, offset);
+      g.connect(this.musicBus || this.master);
+      // Align to the shared theme clock so stems stay in sync.
+      if (this._themeStartAt && ctx.currentTime > this._themeStartAt) {
+        const loopLen = (Number.isFinite(loopEnd) && Number.isFinite(loopStart)) ? (loopEnd - loopStart) : (buf.duration || 1);
+        const elapsed = ctx.currentTime - this._themeStartAt;
+        const offset = (Number.isFinite(loopStart) ? loopStart : 0) + (elapsed % loopLen);
+        src.start(0, offset);
+      } else {
+        src.start(ctx.currentTime + 0.05);
+      }
       this.stems.set(stemKey, { src, gain: g });
       return true;
     } catch {
@@ -452,7 +617,9 @@ export class AudioManager {
       contextState: this.ctx ? this.ctx.state : "none",
       format: this.prefersM4a() ? "m4a" : "mp3",
       bgmKey: this.bgmKey,
-      activeStems: [...this.stems.keys()]
+      activeStems: [...this.stems.keys()],
+      themeRoom: this._themeRoom,
+      limiter: this.limiter ? "DynamicsCompressorNode" : null
     };
   }
 }

@@ -4,47 +4,223 @@
     "m4a",
     "mp3"
   ],
-  "note": "status pending means the file is not in the repo yet; the audio manager uses a Web Audio micro-SFX fallback and does not request the file. Set status to ready when both files are dropped in.",
+  "note": "Phase 1 audio pack wired: 4-stem main theme + 9 core multi-take SFX groups are ready. Room-specific BGM files and Phase 2 mixer stems stay pending; rooms use the adaptive 4-stem theme. Pending entries are never requested.",
   "events": {
     "ui.tap": {
-      "m4a": "assets/audio/sfx/ui_tap.m4a",
-      "mp3": "assets/audio/sfx/ui_tap.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_ui_pop_01.mp3",
+      "status": "ready",
+      "group": "sfx_ui_pop",
+      "defaultGain": 0.78,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_04.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_05.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_05.mp3"
+        }
+      ]
     },
     "drag.pickup": {
-      "m4a": "assets/audio/sfx/drag_pickup.m4a",
-      "mp3": "assets/audio/sfx/drag_pickup.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_ui_pop_01.mp3",
+      "status": "ready",
+      "group": "sfx_ui_pop",
+      "defaultGain": 0.78,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_04.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_05.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_05.mp3"
+        }
+      ]
     },
     "drag.drop": {
-      "m4a": "assets/audio/sfx/drag_drop.m4a",
-      "mp3": "assets/audio/sfx/drag_drop.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_edit_place_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_edit_place_01.mp3",
+      "status": "ready",
+      "group": "sfx_edit_place",
+      "defaultGain": 0.88,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_04.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_05.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_05.mp3"
+        }
+      ]
     },
     "paint.apply": {
-      "m4a": "assets/audio/sfx/paint_apply.m4a",
-      "mp3": "assets/audio/sfx/paint_apply.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_edit_paint_swish_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_edit_paint_swish_01.mp3",
+      "status": "ready",
+      "group": "sfx_edit_paint_swish",
+      "defaultGain": 0.85,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_04.mp3"
+        }
+      ]
     },
     "room.reset": {
-      "m4a": "assets/audio/sfx/room_reset.m4a",
-      "mp3": "assets/audio/sfx/room_reset.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_celebrate_chime_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_celebrate_chime_01.mp3",
+      "status": "ready",
+      "group": "sfx_celebrate_chime",
+      "defaultGain": 0.95,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_04.mp3"
+        }
+      ]
     },
     "sparkle.cue": {
-      "m4a": "assets/audio/sfx/sparkle_cue.m4a",
-      "mp3": "assets/audio/sfx/sparkle_cue.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_celebrate_chime_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_celebrate_chime_01.mp3",
+      "status": "ready",
+      "group": "sfx_celebrate_chime",
+      "defaultGain": 0.95,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_04.mp3"
+        }
+      ]
     },
     "bake.ding": {
-      "m4a": "assets/audio/sfx/bake_ding.m4a",
-      "mp3": "assets/audio/sfx/bake_ding.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_01.mp3",
+      "status": "ready",
+      "group": "sfx_kitchen_bake_ding",
+      "defaultGain": 0.9,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_03.mp3"
+        }
+      ]
     },
     "pool.splash": {
-      "m4a": "assets/audio/sfx/pool_splash.m4a",
-      "mp3": "assets/audio/sfx/pool_splash.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_pool_splash_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_pool_splash_01.mp3",
+      "status": "ready",
+      "group": "sfx_pool_splash",
+      "defaultGain": 0.88,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_04.mp3"
+        }
+      ]
     },
     "salon.snip": {
       "m4a": "assets/audio/sfx/salon_snip.m4a",
@@ -52,9 +228,304 @@
       "status": "pending"
     },
     "photo.shutter": {
-      "m4a": "assets/audio/sfx/photo_shutter.m4a",
-      "mp3": "assets/audio/sfx/photo_shutter.mp3",
-      "status": "pending"
+      "m4a": "assets/audio/sfx/sfx_photo_shutter_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_photo_shutter_01.mp3",
+      "status": "ready",
+      "group": "sfx_photo_shutter",
+      "defaultGain": 0.9,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_photo_shutter_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_photo_shutter_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_photo_shutter_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_photo_shutter_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_photo_shutter_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_photo_shutter_03.mp3"
+        }
+      ]
+    },
+    "sfx_ui_pop": {
+      "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_ui_pop_01.mp3",
+      "status": "ready",
+      "group": "sfx_ui_pop",
+      "defaultGain": 0.78,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_04.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_ui_pop_05.m4a",
+          "mp3": "assets/audio/sfx/sfx_ui_pop_05.mp3"
+        }
+      ]
+    },
+    "sfx_edit_place": {
+      "m4a": "assets/audio/sfx/sfx_edit_place_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_edit_place_01.mp3",
+      "status": "ready",
+      "group": "sfx_edit_place",
+      "defaultGain": 0.88,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_04.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_place_05.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_place_05.mp3"
+        }
+      ]
+    },
+    "sfx_edit_paint_swish": {
+      "m4a": "assets/audio/sfx/sfx_edit_paint_swish_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_edit_paint_swish_01.mp3",
+      "status": "ready",
+      "group": "sfx_edit_paint_swish",
+      "defaultGain": 0.85,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_edit_paint_swish_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_edit_paint_swish_04.mp3"
+        }
+      ]
+    },
+    "sfx_elevator_ding": {
+      "m4a": "assets/audio/sfx/sfx_elevator_ding_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_elevator_ding_01.mp3",
+      "status": "ready",
+      "group": "sfx_elevator_ding",
+      "defaultGain": 0.92,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_elevator_ding_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_elevator_ding_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_elevator_ding_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_elevator_ding_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_elevator_ding_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_elevator_ding_03.mp3"
+        }
+      ]
+    },
+    "sfx_kitchen_bake_ding": {
+      "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_01.mp3",
+      "status": "ready",
+      "group": "sfx_kitchen_bake_ding",
+      "defaultGain": 0.9,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_bake_ding_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_bake_ding_03.mp3"
+        }
+      ]
+    },
+    "sfx_kitchen_mix": {
+      "m4a": "assets/audio/sfx/sfx_kitchen_mix_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_kitchen_mix_01.mp3",
+      "status": "ready",
+      "group": "sfx_kitchen_mix",
+      "defaultGain": 0.82,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_04.mp3"
+        }
+      ]
+    },
+    "sfx_pool_splash": {
+      "m4a": "assets/audio/sfx/sfx_pool_splash_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_pool_splash_01.mp3",
+      "status": "ready",
+      "group": "sfx_pool_splash",
+      "defaultGain": 0.88,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_pool_splash_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_pool_splash_04.mp3"
+        }
+      ]
+    },
+    "sfx_photo_shutter": {
+      "m4a": "assets/audio/sfx/sfx_photo_shutter_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_photo_shutter_01.mp3",
+      "status": "ready",
+      "group": "sfx_photo_shutter",
+      "defaultGain": 0.9,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_photo_shutter_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_photo_shutter_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_photo_shutter_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_photo_shutter_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_photo_shutter_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_photo_shutter_03.mp3"
+        }
+      ]
+    },
+    "sfx_celebrate_chime": {
+      "m4a": "assets/audio/sfx/sfx_celebrate_chime_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_celebrate_chime_01.mp3",
+      "status": "ready",
+      "group": "sfx_celebrate_chime",
+      "defaultGain": 0.95,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_celebrate_chime_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_celebrate_chime_04.mp3"
+        }
+      ]
+    },
+    "elevator.ding": {
+      "m4a": "assets/audio/sfx/sfx_elevator_ding_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_elevator_ding_01.mp3",
+      "status": "ready",
+      "group": "sfx_elevator_ding",
+      "defaultGain": 0.92,
+      "maxVoices": 2,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_elevator_ding_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_elevator_ding_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_elevator_ding_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_elevator_ding_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_elevator_ding_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_elevator_ding_03.mp3"
+        }
+      ]
+    },
+    "kitchen.mix": {
+      "m4a": "assets/audio/sfx/sfx_kitchen_mix_01.m4a",
+      "mp3": "assets/audio/sfx/sfx_kitchen_mix_01.mp3",
+      "status": "ready",
+      "group": "sfx_kitchen_mix",
+      "defaultGain": 0.82,
+      "maxVoices": 3,
+      "takes": [
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_01.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_01.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_02.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_02.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_03.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_03.mp3"
+        },
+        {
+          "m4a": "assets/audio/sfx/sfx_kitchen_mix_04.m4a",
+          "mp3": "assets/audio/sfx/sfx_kitchen_mix_04.mp3"
+        }
+      ]
     }
   },
   "music": {
@@ -161,6 +632,131 @@
       "mp3": "assets/audio/stems/mixer_sparkle.mp3",
       "loop": true,
       "status": "pending"
+    },
+    "dreamhouse.L1_groove": {
+      "m4a": "assets/audio/music/music_dreamhouse_main_L1_groove.m4a",
+      "mp3": "assets/audio/music/music_dreamhouse_main_L1_groove.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 66.706896,
+      "status": "ready",
+      "defaultGain": 1
+    },
+    "dreamhouse.L2_bass_keys": {
+      "m4a": "assets/audio/music/music_dreamhouse_main_L2_bass_keys.m4a",
+      "mp3": "assets/audio/music/music_dreamhouse_main_L2_bass_keys.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 66.706896,
+      "status": "ready",
+      "defaultGain": 1
+    },
+    "dreamhouse.L3_melody": {
+      "m4a": "assets/audio/music/music_dreamhouse_main_L3_melody.m4a",
+      "mp3": "assets/audio/music/music_dreamhouse_main_L3_melody.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 66.706896,
+      "status": "ready",
+      "defaultGain": 1
+    },
+    "dreamhouse.L4_sparkle": {
+      "m4a": "assets/audio/music/music_dreamhouse_main_L4_sparkle.m4a",
+      "mp3": "assets/audio/music/music_dreamhouse_main_L4_sparkle.mp3",
+      "loop": true,
+      "loopStart": 0.5,
+      "loopEnd": 66.706896,
+      "status": "ready",
+      "defaultGain": 1
+    }
+  },
+  "playbackDefaults": {
+    "iosUnlockOnFirstGesture": true,
+    "masterLimiter": {
+      "type": "DynamicsCompressorNode",
+      "thresholdDb": -2,
+      "kneeDb": 6,
+      "ratio": 12,
+      "attackSec": 0.002,
+      "releaseSec": 0.08
+    },
+    "sfxRandomization": {
+      "noImmediateRepeat": true,
+      "playbackRateRange": [
+        0.975,
+        1.025
+      ],
+      "gainDbRange": [
+        -1,
+        1
+      ]
+    },
+    "volumeChannels": {
+      "musicDefault": 0.75,
+      "sfxDefault": 0.9
+    },
+    "loopStartSec": 0.5,
+    "loopEndSec": 66.706896,
+    "stemFadeMs": 80
+  },
+  "mainTheme": {
+    "id": "dreamhouse_main",
+    "title": "Sunlit Welcome at 152",
+    "loopStartSec": 0.5,
+    "loopEndSec": 66.706896,
+    "stemFadeMs": 80,
+    "stems": [
+      "dreamhouse.L1_groove",
+      "dreamhouse.L2_bass_keys",
+      "dreamhouse.L3_melody",
+      "dreamhouse.L4_sparkle"
+    ],
+    "roomStemPresets": {
+      "living_room": [
+        "dreamhouse.L1_groove",
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L3_melody",
+        "dreamhouse.L4_sparkle"
+      ],
+      "bedroom": [
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L4_sparkle"
+      ],
+      "coffee_shop": [
+        "dreamhouse.L1_groove",
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L3_melody"
+      ],
+      "flower_shop": [
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L3_melody",
+        "dreamhouse.L4_sparkle"
+      ],
+      "art_room": [
+        "dreamhouse.L1_groove",
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L4_sparkle"
+      ],
+      "winter_room": [
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L4_sparkle"
+      ],
+      "doctors_office": [
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L3_melody"
+      ],
+      "playground": [
+        "dreamhouse.L1_groove",
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L3_melody",
+        "dreamhouse.L4_sparkle"
+      ],
+      "sports_zone": [
+        "dreamhouse.L1_groove",
+        "dreamhouse.L2_bass_keys",
+        "dreamhouse.L3_melody",
+        "dreamhouse.L4_sparkle"
+      ]
     }
   }
 }
