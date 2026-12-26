@@ -224,3 +224,80 @@ export function socialPose(action) {
 export function besideTarget(activeX, targetX, spacing = SOCIAL_SPACING) {
   return targetX + (activeX <= targetX ? -spacing : spacing);
 }
+
+// ---------------------------------------------------------------- 2.5D floor-plane depth
+export const DEPTH_SCALE_BACK = 0.82;
+export const DEPTH_SCALE_FRONT = 1.05;
+
+// Walkable floor band in room-local coordinates: from just in front of the back-wall
+// baseboard / furniture line (floorMinY) to near the front floor edge (floorMaxY).
+export function floorBand(room) {
+  const floorY = room && room.surfaces && room.surfaces.floor ? room.surfaces.floor.y : 400;
+  const h = room && room.rect ? room.rect.h : 620;
+  const floorMinY = floorY + 24;
+  const floorMaxY = Math.max(floorMinY + 40, h - 14);
+  return { floorMinY, floorMaxY };
+}
+
+export function clampToFloorBand(room, x, y) {
+  const { floorMinY, floorMaxY } = floorBand(room);
+  const w = room && room.rect ? room.rect.w : 1000;
+  const cx = Math.max(50, Math.min(w - 50, Number.isFinite(x) ? x : w / 2));
+  const cy = Math.max(floorMinY, Math.min(floorMaxY, Number.isFinite(y) ? y : floorMaxY));
+  return { x: cx, y: cy };
+}
+
+export function depthT(room, footY) {
+  const { floorMinY, floorMaxY } = floorBand(room);
+  const t = (footY - floorMinY) / (floorMaxY - floorMinY);
+  return Math.max(0, Math.min(1, Number.isFinite(t) ? t : 1));
+}
+
+export function depthScale(room, footY) {
+  return DEPTH_SCALE_BACK + depthT(room, footY) * (DEPTH_SCALE_FRONT - DEPTH_SCALE_BACK);
+}
+
+// Painter's order: smaller foot y (further back) draws first, larger y (closer) on top.
+export function depthSort(items, yOf = (it) => it.y) {
+  return items
+    .map((it, i) => ({ it, i, y: yOf(it) }))
+    .sort((a, b) => (a.y - b.y) || (a.i - b.i))
+    .map((e) => e.it);
+}
+
+export function depthZIndex(footY) {
+  return Math.round(footY);
+}
+
+// 2.5D interaction anchors: depth (0 = back of walkable floor, 1 = front edge) for each station.
+export const STATION_DEPTH = Object.freeze({
+  shop_shelf: 0.12, outdoor_door: 0.2, ken_hangout: 0.55, dance_spot: 0.6, sofa: 0.3,
+  bed: 0.3, nursery_corner: 0.18, baby_changing_table: 0.22,
+  keurig: 0.14, counter_toppings: 0.14, customer_spot: 0.5, date_table: 0.42,
+  flower_buckets: 0.16, wrapping_table: 0.3, customer_spot_flower: 0.5,
+  easel: 0.28, gallery_wall: 0.1,
+  tree_spot: 0.16, snowman_spot: 0.3, santa_button: 0.2,
+  checkup_table: 0.22, baby_checkup_table: 0.22, tool_tray: 0.14,
+  slide: 0.3, swings: 0.36, baby_swing: 0.36, sandbox: 0.7, seesaw: 0.55,
+  basketball: 0.4, soccer: 0.55, baseball: 0.45, softball: 0.45
+});
+
+export function stationInteractionAnchor(room, station, fallbackX, fallbackY) {
+  const base = stationAnchor(room.id, station, fallbackX, fallbackY);
+  const { floorMinY, floorMaxY } = floorBand(room);
+  const depth = STATION_DEPTH[station];
+  const y = depth == null ? base.y : floorMinY + depth * (floorMaxY - floorMinY);
+  return clampToFloorBand(room, base.x, y);
+}
+
+// Where the active doll stands to interact with a floor prop/object: at the object's own depth.
+export function objectInteractionAnchor(room, item) {
+  const { floorMinY } = floorBand(room);
+  const y = Math.max(item.y, floorMinY);
+  return clampToFloorBand(room, item.x, y);
+}
+
+// Where the active doll stands beside another doll: same depth as that doll.
+export function dollInteractionAnchor(room, activeX, target) {
+  return clampToFloorBand(room, besideTarget(activeX, target.x), target.y);
+}

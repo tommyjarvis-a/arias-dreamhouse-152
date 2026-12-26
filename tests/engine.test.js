@@ -381,3 +381,101 @@ test("interaction contract: speed, social spacing, name rules, active doll", () 
 });
 
 console.log("\n" + passed + " passed");
+
+// ---------------------------------------------------------------- 2.5D floor-plane depth
+import {
+  floorBand as d_floorBand,
+  clampToFloorBand as d_clamp,
+  depthScale as d_scale,
+  depthSort as d_sort,
+  depthZIndex as d_z,
+  stationInteractionAnchor as d_station,
+  objectInteractionAnchor as d_object,
+  dollInteractionAnchor as d_dollAnchor,
+  createWalkState as d_createWalk,
+  startWalk as d_startWalk,
+  stepWalk as d_stepWalk
+} from "../src/locomotion.js";
+import { readFileSync as d_read } from "node:fs";
+
+const d_rooms = JSON.parse(d_read(new URL("../src/data/rooms.json", import.meta.url), "utf8"));
+const d_room = (id) => d_rooms.rooms.find((r) => r.id === id);
+
+test("2.5D: floor band clamps walking/drag placement in both X and Y", () => {
+  const room = d_room("living_room");
+  const band = d_floorBand(room);
+  assert.ok(band.floorMinY > room.surfaces.floor.y, "band starts in front of the back wall line");
+  assert.ok(band.floorMaxY <= room.rect.h && band.floorMaxY > band.floorMinY);
+  const back = d_clamp(room, 600, 10);
+  const front = d_clamp(room, 600, 5000);
+  assert.equal(back.y, band.floorMinY);
+  assert.equal(front.y, band.floorMaxY);
+  const mid = d_clamp(room, 600, (band.floorMinY + band.floorMaxY) / 2);
+  assert.equal(mid.y, (band.floorMinY + band.floorMaxY) / 2);
+  assert.equal(d_clamp(room, -50, mid.y).x, 50);
+});
+
+test("2.5D: tap-to-walk moves diagonally in X and Y across the floor plane", () => {
+  const room = d_room("living_room");
+  const band = d_floorBand(room);
+  const walk = d_createWalk("aria", 520, band.floorMaxY - 10);
+  const dest = d_clamp(room, 800, band.floorMinY + 5);
+  d_startWalk(walk, { ...dest, intent: "floor" });
+  const y0 = walk.y;
+  d_stepWalk(walk, 1 / 60);
+  assert.ok(walk.x > 520, "moves in X");
+  assert.ok(walk.y < y0, "moves back in Y (into the background)");
+  let guard = 0;
+  while (walk.phase === "walking" && guard++ < 600) d_stepWalk(walk, 1 / 60);
+  assert.equal(walk.x, dest.x);
+  assert.equal(walk.y, dest.y);
+});
+
+test("2.5D: perspective depth scale is smaller at the back than at the front (~0.82..~1.05)", () => {
+  for (const id of ["living_room", "coffee_shop", "art_room", "playground"]) {
+    const room = d_room(id);
+    const band = d_floorBand(room);
+    const back = d_scale(room, band.floorMinY);
+    const front = d_scale(room, band.floorMaxY);
+    assert.ok(Math.abs(back - 0.82) < 1e-9, id + " back scale");
+    assert.ok(Math.abs(front - 1.05) < 1e-9, id + " front scale");
+    assert.ok(back < d_scale(room, (band.floorMinY + band.floorMaxY) / 2));
+    assert.ok(d_scale(room, (band.floorMinY + band.floorMaxY) / 2) < front);
+  }
+});
+
+test("2.5D: Y-based ordering puts further-back figures behind closer ones", () => {
+  const items = [{ id: "front", y: 600 }, { id: "back", y: 450 }, { id: "mid", y: 520 }];
+  assert.deepEqual(d_sort(items).map((i) => i.id), ["back", "mid", "front"]);
+  assert.ok(d_z(450) < d_z(600));
+});
+
+test("2.5D: tapping an object further back walks the doll to that object's deeper y and shrinks perspective scale", () => {
+  const room = d_room("coffee_shop");
+  const band = d_floorBand(room);
+  const backProp = { id: "coffee-cup", x: 420, y: 430 };
+  const frontProp = { id: "toy", x: 900, y: band.floorMaxY - 6 };
+  const a = d_object(room, backProp);
+  const b = d_object(room, frontProp);
+  assert.ok(a.y < b.y, "back object anchor is deeper");
+  assert.ok(a.y >= band.floorMinY && a.y <= band.floorMaxY);
+  const walk = d_createWalk("aria", 1100, band.floorMaxY - 4);
+  const scaleBefore = d_scale(room, walk.y);
+  d_startWalk(walk, { x: a.x, y: a.y, intent: "object", targetId: backProp.id });
+  let guard = 0;
+  while (walk.phase === "walking" && guard++ < 600) d_stepWalk(walk, 1 / 60);
+  assert.equal(walk.y, a.y);
+  assert.equal(walk.x, a.x);
+  assert.equal(walk.phase, "interacting");
+  assert.ok(d_scale(room, walk.y) < scaleBefore, "perspective scale shrinks as doll walks back");
+
+  const keurig = d_station(room, "keurig", 300, 530);
+  assert.ok(keurig.y < band.floorMinY + 0.5 * (band.floorMaxY - band.floorMinY), "counter station sits toward the back");
+  const sandbox = d_station(d_room("playground"), "sandbox", 1000, 545);
+  assert.ok(sandbox.y > keurig.y, "foreground equipment sits closer to the front");
+
+  const target = { id: "leo", x: 1180, y: band.floorMinY + 20 };
+  const beside = d_dollAnchor(room, 600, target);
+  assert.equal(beside.y, target.y);
+  assert.ok(beside.x < target.x);
+});

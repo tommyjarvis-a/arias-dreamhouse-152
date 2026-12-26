@@ -170,7 +170,10 @@ export function moveItem(house, data, uid, targetRoomId, localX, localY) {
   if (!found || !targetDef) return false;
 
   const isSticker = found.item.kind === "sticker" || found.item.id === "fairy-lights";
-  const minY = isSticker ? 44 : Math.max(60, targetDef.surfaces.floor.y + 18);
+  const isDoll = found.item.kind === "character" || ["aria", "partner_ken", "maya", "leo", "sofia", "baby", "sunny", "peaches"].includes(found.item.id);
+  // 2.5D: dolls & pets drop anywhere inside the walkable floor band (X and Y depth).
+  const bandMin = targetDef.surfaces.floor.y + 24;
+  const minY = isSticker ? 44 : isDoll ? bandMin : Math.max(60, targetDef.surfaces.floor.y + 18);
   const x = clamp(localX, 44, targetDef.rect.w - 44);
   const y = clamp(localY, minY, targetDef.rect.h - 14);
 

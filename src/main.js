@@ -58,7 +58,15 @@ import {
   socialPose,
   startWalk,
   stationAnchor,
-  stepWalk
+  stepWalk,
+  floorBand,
+  clampToFloorBand,
+  depthScale,
+  depthSort,
+  depthZIndex,
+  stationInteractionAnchor,
+  objectInteractionAnchor,
+  dollInteractionAnchor
 } from "./locomotion.js";
 import {
   listDrawings,
@@ -336,6 +344,396 @@ function placedDrawingsMap() {
   return map;
 }
 
+
+// ---------------------------------------------------------------- Dollhouse shell (backdrop, roof, cutaway floor slabs, dividers, elevator shaft)
+const SHELL = { left: 160, right: 3100, top: 0, bottom: 1880, outBottom: 2520, wall: 46, shaftL: -110, shaftR: 114 };
+
+function shellDefs() {
+  return `
+    <linearGradient id="shell-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8FDDF2"/>
+      <stop offset="0.45" stop-color="#C4F0FA"/>
+      <stop offset="0.8" stop-color="#FFE6F2"/>
+      <stop offset="1" stop-color="#FFF3E4"/>
+    </linearGradient>
+    <linearGradient id="shell-lawn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9BE6BF"/>
+      <stop offset="1" stop-color="#7CE0B8"/>
+    </linearGradient>
+    <linearGradient id="shell-wall" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFEFE3"/>
+      <stop offset="0.5" stop-color="#FFF8F0"/>
+      <stop offset="1" stop-color="#FFE3D2"/>
+    </linearGradient>
+    <linearGradient id="shell-roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF8AC4"/>
+      <stop offset="1" stop-color="#FF5CA8"/>
+    </linearGradient>
+    <linearGradient id="shell-cavity" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8E5A36"/>
+      <stop offset="0.18" stop-color="#B67C46"/>
+      <stop offset="0.55" stop-color="#C98E55"/>
+      <stop offset="0.88" stop-color="#A86E3E"/>
+      <stop offset="1" stop-color="#7E4E2E"/>
+    </linearGradient>
+    <linearGradient id="shell-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD1DC"/>
+      <stop offset="0.35" stop-color="#F2A0B5"/>
+      <stop offset="0.7" stop-color="#D9788F"/>
+      <stop offset="1" stop-color="#B85A74"/>
+    </linearGradient>
+    <linearGradient id="shell-mintpipe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D8FBEC"/>
+      <stop offset="0.4" stop-color="#7CE0B8"/>
+      <stop offset="1" stop-color="#4FB890"/>
+    </linearGradient>
+    <linearGradient id="shell-joist" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#B67C46"/>
+      <stop offset="0.45" stop-color="#E2B27C"/>
+      <stop offset="1" stop-color="#C68E55"/>
+    </linearGradient>
+    <linearGradient id="shell-shaft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F7B7D4"/>
+      <stop offset="0.5" stop-color="#FFD6EA"/>
+      <stop offset="1" stop-color="#F3A9CB"/>
+    </linearGradient>
+  `;
+}
+
+function palmSilhouette(parent, x, baseY, h, flip) {
+  const g = el("g", { transform: `translate(${x}, ${baseY}) scale(${flip ? -1 : 1}, 1)`, opacity: 0.55, "pointer-events": "none" }, parent);
+  const c = "#5FBFA6";
+  el("path", { d: `M -10 0 C -14 ${-h * 0.4}, -4 ${-h * 0.75}, 8 ${-h} L 26 ${-h + 4} C 12 ${-h * 0.72}, 6 ${-h * 0.38}, 12 0 Z`, fill: c }, g);
+  const tx = 16, ty = -h;
+  const fronds = [
+    "M 0 0 C -40 -30, -90 -26, -120 6 C -86 -8, -44 -8, 0 8 Z",
+    "M 0 0 C 40 -34, 92 -30, 124 4 C 88 -10, 44 -8, 0 8 Z",
+    "M 0 0 C -20 -50, -60 -70, -96 -66 C -60 -52, -26 -30, 0 6 Z",
+    "M 0 0 C 22 -52, 62 -72, 100 -66 C 62 -52, 26 -30, 0 6 Z",
+    "M 0 0 C -4 -56, 6 -92, 30 -112 C 16 -80, 10 -44, 8 4 Z"
+  ];
+  for (const d of fronds) el("path", { d, fill: c, transform: `translate(${tx}, ${ty})` }, g);
+}
+
+function cloud(parent, x, y, s, opacity = 0.85) {
+  const g = el("g", { transform: `translate(${x}, ${y}) scale(${s})`, opacity, "pointer-events": "none" }, parent);
+  el("ellipse", { cx: 0, cy: 0, rx: 70, ry: 26, fill: "#FFFFFF" }, g);
+  el("ellipse", { cx: -34, cy: 6, rx: 40, ry: 20, fill: "#FFFFFF" }, g);
+  el("ellipse", { cx: 36, cy: 4, rx: 46, ry: 22, fill: "#FFFFFF" }, g);
+  el("ellipse", { cx: 4, cy: -18, rx: 36, ry: 24, fill: "#FFFFFF" }, g);
+}
+
+function drawBackdrop(parent) {
+  const W = state.data.world.width;
+  const H = state.data.world.height;
+  const g = el("g", { id: "dollhouse-backdrop", "pointer-events": "none" }, parent);
+  el("rect", { x: -2400, y: -1600, width: W + 4800, height: H + 3600, fill: "url(#shell-sky)" }, g);
+  // sun
+  el("circle", { cx: 2860, cy: -330, r: 150, fill: "#FFD55E", opacity: 0.35 }, g);
+  el("circle", { cx: 2860, cy: -330, r: 96, fill: "#FFE28A", opacity: 0.9 }, g);
+  const clouds = [[-900, -420, 1.6], [-200, -250, 1.1], [520, -470, 1.4], [1300, -300, 1.0], [2050, -500, 1.5], [2700, -180, 0.9], [3500, -380, 1.3], [3900, -120, 1.0],
+    [-1500, 300, 1.2], [3700, 520, 1.2], [-1100, 1200, 1.0], [3800, 1300, 1.1], [-700, -900, 1.3], [1800, -1000, 1.6]];
+  for (const [x, y, s] of clouds) cloud(g, x, y, s);
+  // distant ocean band + lawn
+  el("rect", { x: -2400, y: 1700, width: W + 4800, height: 190, fill: "#5CD4E8", opacity: 0.45 }, g);
+  el("path", { d: `M -2400 1860 Q -1200 1820 0 1862 T 2400 1856 T 4800 1860 L 4800 ${H + 2000} L -2400 ${H + 2000} Z`, fill: "url(#shell-lawn)" }, g);
+  el("path", { d: "M -2400 1860 Q -1200 1820 0 1862 T 2400 1856 T 4800 1860", fill: "none", stroke: "#C6F5E1", "stroke-width": 10, opacity: 0.8 }, g);
+  // palms flanking the house
+  palmSilhouette(g, -150, 1900, 760, false);
+  palmSilhouette(g, -520, 1910, 560, true);
+  palmSilhouette(g, 3420, 1900, 780, true);
+  palmSilhouette(g, 3800, 1910, 540, false);
+  palmSilhouette(g, 3260, 2560, 420, true);
+  palmSilhouette(g, -40, 2560, 400, false);
+}
+
+function scallops(parent, x1, x2, y, r, fill) {
+  let d = `M ${x1} ${y}`;
+  for (let x = x1; x < x2 - 0.5; x += r * 2) {
+    const nx = Math.min(x + r * 2, x2);
+    d += ` A ${r} ${r} 0 0 0 ${nx} ${y}`;
+  }
+  d += ` L ${x2} ${y - 2} L ${x1} ${y - 2} Z`;
+  el("path", { d, fill }, parent);
+}
+
+function drawRoof(parent) {
+  const { left, right, shaftL } = SHELL;
+  const g = el("g", { id: "dollhouse-roof", "data-testid": "dollhouse-roof", "pointer-events": "none" }, parent);
+  const eaveL = shaftL - 50;
+  const eaveR = right + 110;
+  const peakX = (left + right) / 2;
+  const peakY = -290;
+  const eaveY = -96;
+  // gable wall (cream triangle under the roof)
+  el("path", { d: `M ${left - 46} ${eaveY} L ${peakX} ${peakY + 70} L ${right + 46} ${eaveY} Z`, fill: "url(#shell-wall)", stroke: "#FFD6EA", "stroke-width": 4 }, g);
+  // attic window
+  el("circle", { cx: peakX, cy: -120, r: 54, fill: "#D8F4FA", stroke: "#FFF8F0", "stroke-width": 12 }, g);
+  el("circle", { cx: peakX, cy: -120, r: 54, fill: "none", stroke: "#FF5CA8", "stroke-width": 5 }, g);
+  el("path", { d: `M ${peakX - 54} -120 H ${peakX + 54} M ${peakX} -174 V -66`, stroke: "#FFF8F0", "stroke-width": 7 }, g);
+  // roof planes
+  el("path", { d: `M ${eaveL} ${eaveY} L ${peakX} ${peakY} L ${eaveR} ${eaveY} L ${eaveR - 10} ${eaveY + 36} L ${eaveL + 10} ${eaveY + 36} Z`, fill: "url(#shell-roof)", stroke: "#D63882", "stroke-width": 5, "stroke-linejoin": "round" }, g);
+  // shingle rows
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5.2;
+    const y = peakY + (eaveY - peakY) * t;
+    const xl = peakX + (eaveL - peakX) * t;
+    const xr = peakX + (eaveR - peakX) * t;
+    el("path", { d: `M ${xl} ${y} Q ${peakX} ${y + 14} ${xr} ${y}`, fill: "none", stroke: "#FFD6EA", "stroke-width": 5, opacity: 0.55 }, g);
+  }
+  // cream fascia board + scalloped trim under the eaves
+  el("rect", { x: eaveL - 6, y: eaveY + 34, width: eaveR - eaveL + 12, height: 34, rx: 8, fill: "#FFF8F0", stroke: "#FFD6EA", "stroke-width": 3 }, g);
+  scallops(g, eaveL + 4, eaveR - 4, eaveY + 68, 15, "#FFF8F0");
+  el("rect", { x: eaveL - 6, y: eaveY + 34, width: eaveR - eaveL + 12, height: 7, fill: "#FFD55E" }, g);
+  // cream attic band connecting eaves to the top-floor ceiling line
+  el("rect", { x: left - 46, y: -28, width: right - left + 92, height: 28, fill: "#FFF8F0" }, g);
+  el("rect", { x: left - 46, y: -8, width: right - left + 92, height: 8, fill: "#FFD6EA" }, g);
+  // dormers
+  for (const dx of [peakX - 760, peakX + 760]) {
+    el("path", { d: `M ${dx - 90} -150 L ${dx} -236 L ${dx + 90} -150 Z`, fill: "#FF5CA8", stroke: "#D63882", "stroke-width": 4, "stroke-linejoin": "round" }, g);
+    el("rect", { x: dx - 66, y: -150, width: 132, height: 118, rx: 8, fill: "#FFF8F0", stroke: "#FFD6EA", "stroke-width": 3 }, g);
+    el("path", { d: `M ${dx - 44} -44 V -104 A 44 44 0 0 1 ${dx + 44} -104 V -44 Z`, fill: "#BDEFFA", stroke: "#FF5CA8", "stroke-width": 5 }, g);
+    el("path", { d: `M ${dx} -146 V -44 M ${dx - 44} -96 H ${dx + 44}`, stroke: "#FFF8F0", "stroke-width": 5 }, g);
+    // "152" plaque on each dormer so the house number reads from any Floor 3 room
+    el("rect", { x: dx - 52, y: -262, width: 104, height: 44, rx: 20, fill: "#FFF8F0", stroke: "#FFD55E", "stroke-width": 6 }, g);
+    const dt = el("text", { x: dx, y: -230, "text-anchor": "middle", "font-size": 34, "font-weight": "900", fill: "#D63882", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
+    dt.textContent = "152";
+  }
+  // "152" crest medallion at the peak
+  el("circle", { cx: peakX, cy: peakY + 6, r: 78, fill: "#FFF8F0", stroke: "#FFD55E", "stroke-width": 10 }, g);
+  el("circle", { cx: peakX, cy: peakY + 6, r: 62, fill: "#FFD6EA", stroke: "#FF5CA8", "stroke-width": 4 }, g);
+  const t = el("text", { x: peakX, y: peakY + 24, "text-anchor": "middle", "font-size": 62, "font-weight": "900", fill: "#D63882", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
+  t.textContent = "152";
+  el("path", { d: `M ${peakX} ${peakY - 72} C ${peakX - 10} ${peakY - 120}, ${peakX - 4} ${peakY - 150}, ${peakX + 6} ${peakY - 176}`, stroke: "#FFD55E", "stroke-width": 8, fill: "none", "stroke-linecap": "round" }, g);
+  el("circle", { cx: peakX + 6, cy: peakY - 180, r: 12, fill: "#FFD55E" }, g);
+}
+
+function drawCutawaySlab(parent, seamY, label) {
+  const { left, right, wall } = SHELL;
+  const x1 = left - wall;
+  const x2 = right + wall;
+  const top = seamY - 30;       // overlaps the floor edge of the room above
+  const bot = seamY + 104;      // overlaps the ceiling edge of the room below
+  const g = el("g", { class: "cutaway-slab", "data-testid": "cutaway-slab-" + label, "pointer-events": "none" }, parent);
+  // cast shadow below the slab
+  el("rect", { x: x1, y: bot, width: x2 - x1, height: 22, fill: "#3B2840", opacity: 0.16 }, g);
+  el("rect", { x: x1, y: bot + 22, width: x2 - x1, height: 14, fill: "#3B2840", opacity: 0.07 }, g);
+  // recessed warm cavity
+  el("rect", { x: x1, y: top, width: x2 - x1, height: bot - top, fill: "url(#shell-cavity)" }, g);
+
+  const cavTop = top + 18;
+  const cavBot = bot - 18;
+  const midY = (cavTop + cavBot) / 2;
+  // wooden floor joists seen in section, evenly spaced
+  const spacing = 170;
+  const joists = [];
+  for (let x = x1 + 110; x < x2 - 90; x += spacing) joists.push(x);
+  // cross-bracing (behind pipes) between every other pair of joists
+  for (let i = 1; i + 1 < joists.length; i += 3) {
+    const a = joists[i] + 34, b = joists[i + 1];
+    el("path", { d: "M " + a + " " + (cavBot - 4) + " L " + b + " " + (cavTop + 4), stroke: "#E2B27C", "stroke-width": 9, "stroke-linecap": "round" }, g);
+    el("path", { d: "M " + a + " " + (cavTop + 4) + " L " + b + " " + (cavBot - 4), stroke: "#D9A46E", "stroke-width": 9, "stroke-linecap": "round" }, g);
+  }
+  for (const jx of joists) {
+    el("rect", { x: jx + 4, y: cavTop + 3, width: 34, height: cavBot - cavTop, rx: 4, fill: "#3B2840", opacity: 0.18 }, g);
+    el("rect", { x: jx, y: cavTop, width: 34, height: cavBot - cavTop, rx: 4, fill: "url(#shell-joist)", stroke: "#8E5A36", "stroke-width": 2.5 }, g);
+    // end-grain rings
+    el("ellipse", { cx: jx + 17, cy: midY, rx: 10, ry: 20, fill: "none", stroke: "#A86E3E", "stroke-width": 2.5, opacity: 0.85 }, g);
+    el("ellipse", { cx: jx + 17, cy: midY, rx: 4.5, ry: 9, fill: "#B67C46", opacity: 0.9 }, g);
+  }
+  // plumbing: pastel rose-gold copper pipe across the upper cavity, mint pipe lower
+  const pipe = (y, h, grad, xa, xb, hi) => {
+    el("rect", { x: xa, y: y + 4, width: xb - xa, height: h, rx: h / 2, fill: "#3B2840", opacity: 0.16 }, g);
+    el("rect", { x: xa, y, width: xb - xa, height: h, rx: h / 2, fill: grad, stroke: hi, "stroke-width": 1.5 }, g);
+    el("rect", { x: xa + 8, y: y + h * 0.2, width: xb - xa - 16, height: Math.max(3, h * 0.2), rx: 2, fill: "#FFFFFF", opacity: 0.6 }, g);
+  };
+  const copperH = 24, mintH = 20;
+  const copperY = cavTop + 10;
+  const mintY = cavBot - 12 - mintH;
+  pipe(copperY, copperH, "url(#shell-copper)", x1 + 16, x2 - 16, "#B85A74");
+  const mintEnd = x2 - 520;
+  pipe(mintY, mintH, "url(#shell-mintpipe)", x1 + 16, mintEnd, "#3E9E7A");
+  // couplings / collars
+  for (let x = x1 + 380; x < x2 - 120; x += 510) {
+    el("rect", { x, y: copperY - 6, width: 22, height: copperH + 12, rx: 5, fill: "#E88AA4", stroke: "#B85A74", "stroke-width": 2.5 }, g);
+    el("rect", { x: x + 5, y: copperY - 3, width: 5, height: copperH + 6, fill: "#FFFFFF", opacity: 0.55 }, g);
+  }
+  for (let x = x1 + 620; x < mintEnd - 60; x += 510) {
+    el("rect", { x, y: mintY - 5, width: 20, height: mintH + 10, rx: 5, fill: "#5CC79E", stroke: "#3E9E7A", "stroke-width": 2.5 }, g);
+    el("rect", { x: x + 5, y: mintY - 2, width: 4, height: mintH + 4, fill: "#FFFFFF", opacity: 0.5 }, g);
+  }
+  // elbow + vertical riser dropping from the copper pipe
+  const rx = x2 - 470;
+  const elbow = (ex, y, h, color, w) => {
+    const cy = y + h / 2;
+    el("path", { d: "M " + (ex - 40) + " " + cy + " H " + ex + " Q " + (ex + 22) + " " + cy + " " + (ex + 22) + " " + (cy + 22) + " V " + (bot + 6), fill: "none", stroke: color, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    el("path", { d: "M " + (ex - 40) + " " + (cy - w * 0.22) + " H " + ex + " Q " + (ex + 16) + " " + (cy - w * 0.22) + " " + (ex + 16) + " " + (cy + 22) + " V " + (bot + 6), fill: "none", stroke: "#FFFFFF", "stroke-width": 3.5, opacity: 0.5 }, g);
+  };
+  elbow(rx, copperY, copperH, "#D9788F", 24);
+  el("rect", { x: rx + 9, y: copperY + copperH + 30, width: 28, height: 14, rx: 4, fill: "#E88AA4", stroke: "#B85A74", "stroke-width": 2.5 }, g);
+  // mint elbow turning down at its right end
+  elbow(mintEnd - 22, mintY, mintH, "#5CC79E", 20);
+
+  // inner shadow depth at top & bottom of cavity
+  el("rect", { x: x1, y: top + 14, width: x2 - x1, height: 9, fill: "#3B2840", opacity: 0.24 }, g);
+  el("rect", { x: x1, y: bot - 23, width: x2 - x1, height: 9, fill: "#3B2840", opacity: 0.22 }, g);
+
+  // top baseboard (floor of room above) and bottom ceiling molding (room below)
+  el("rect", { x: x1, y: top, width: x2 - x1, height: 15, fill: "#FFF8F0" }, g);
+  el("rect", { x: x1, y: top + 13, width: x2 - x1, height: 5, fill: "#FF5CA8" }, g);
+  el("rect", { x: x1, y: bot - 15, width: x2 - x1, height: 15, fill: "#FFF8F0" }, g);
+  el("rect", { x: x1, y: bot - 18, width: x2 - x1, height: 5, fill: "#FF5CA8" }, g);
+  el("rect", { x: x1, y: top, width: x2 - x1, height: 3, fill: "#D9A46E", opacity: 0.7 }, g);
+
+  // floor-number badge on the left end of the slab
+  if (label) {
+    const bh = bot - top - 40;
+    el("rect", { x: x1 + 10, y: top + 20, width: 76, height: bh, rx: 18, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 5 }, g);
+    const t = el("text", { x: x1 + 48, y: (top + bot) / 2 + 15, "text-anchor": "middle", "font-size": 42, "font-weight": "900", fill: "#D63882", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
+    t.textContent = label;
+  }
+}
+
+function drawDivider(parent, x, yTop, yBot) {
+  const w = 30;
+  const g = el("g", { class: "wall-divider", "pointer-events": "none" }, parent);
+  el("rect", { x: x - w / 2 + 6, y: yTop, width: w, height: yBot - yTop, fill: "#3B2840", opacity: 0.12 }, g);
+  el("rect", { x: x - w / 2, y: yTop, width: w, height: yBot - yTop, fill: "url(#shell-wall)", stroke: "#F3D9C8", "stroke-width": 2 }, g);
+  el("rect", { x: x - w / 2, y: yTop, width: 5, height: yBot - yTop, fill: "#FFD6EA" }, g);
+  el("rect", { x: x + w / 2 - 5, y: yTop, width: 5, height: yBot - yTop, fill: "#FFD6EA" }, g);
+  // crown trim at top, baseboard at bottom
+  el("rect", { x: x - w / 2 - 8, y: yTop, width: w + 16, height: 16, rx: 4, fill: "#FFF8F0", stroke: "#FF5CA8", "stroke-width": 3 }, g);
+  el("rect", { x: x - w / 2 - 8, y: yBot - 22, width: w + 16, height: 22, rx: 3, fill: "#FFF8F0", stroke: "#D9A46E", "stroke-width": 3 }, g);
+}
+
+function drawSideWall(parent, x, yTop, yBot) {
+  const { wall } = SHELL;
+  el("rect", { x, y: yTop, width: wall, height: yBot - yTop, fill: "url(#shell-wall)", "pointer-events": "none" }, parent);
+  el("rect", { x: x + wall / 2 - 3, y: yTop, width: 6, height: yBot - yTop, fill: "#FFD6EA", "pointer-events": "none" }, parent);
+  el("rect", { x, y: yTop, width: wall, height: yBot - yTop, fill: "none", stroke: "#FF5CA8", "stroke-width": 4, "pointer-events": "none" }, parent);
+}
+
+function drawElevatorShaft(parent) {
+  const { shaftL, shaftR, bottom } = SHELL;
+  const g = el("g", { id: "dollhouse-elevator-shaft", "data-testid": "dollhouse-elevator-shaft", "pointer-events": "none" }, parent);
+  const top = -40;
+  el("rect", { x: shaftL, y: top, width: shaftR - shaftL, height: bottom - top + 40, fill: "url(#shell-shaft)" }, g);
+  // shaft interior shading
+  el("rect", { x: shaftL + 26, y: top + 60, width: shaftR - shaftL - 52, height: bottom - top - 30, rx: 18, fill: "#E58FBA", opacity: 0.55 }, g);
+  // gold / rose rails
+  for (const rx of [shaftL + 34, shaftR - 44]) {
+    el("rect", { x: rx, y: top + 60, width: 10, height: bottom - top - 30, rx: 5, fill: "#FFD55E", stroke: "#E0A82E", "stroke-width": 2 }, g);
+  }
+  // landing lines + floor badges at each floor
+  const floors = [[3, 0, 620], [2, 620, 1240], [1, 1240, 1880]];
+  for (const [n, y0, y1] of floors) {
+    const mid = (y0 + y1) / 2;
+    // little cab parked at each landing, subtle
+    el("rect", { x: shaftL + 50, y: y1 - 150, width: shaftR - shaftL - 100, height: 120, rx: 14, fill: "#FF5CA8", opacity: 0.35 }, g);
+    el("circle", { cx: (shaftL + shaftR) / 2, cy: y0 + 70, r: 30, fill: "#FFF8F0", stroke: "#FFD55E", "stroke-width": 6 }, g);
+    const t = el("text", { x: (shaftL + shaftR) / 2, y: y0 + 81, "text-anchor": "middle", "font-size": 34, "font-weight": "900", fill: "#D63882", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
+    t.textContent = String(n);
+  }
+  // scalloped arch canopy at top of shaft
+  el("path", { d: `M ${shaftL - 16} ${top + 40} V ${top - 20} Q ${(shaftL + shaftR) / 2} ${top - 150} ${shaftR + 16} ${top - 20} V ${top + 40} Z`, fill: "#FF5CA8", stroke: "#D63882", "stroke-width": 4 }, g);
+  scallops(g, shaftL - 16, shaftR + 16, top + 40, 14, "#FFF8F0");
+  el("rect", { x: shaftL - 16, y: top + 34, width: shaftR - shaftL + 32, height: 8, fill: "#FFD55E" }, g);
+  // outer gold trim
+  el("rect", { x: shaftL, y: top, width: shaftR - shaftL, height: bottom - top + 40, fill: "none", stroke: "#FFD55E", "stroke-width": 6 }, g);
+}
+
+
+function drawGroundCrossSection(parent, seamY, label, x1, x2) {
+  const top = seamY - 30;
+  const bot = seamY + 104;
+  const g = el("g", { class: "ground-section", "data-testid": "ground-section-" + (label || "base"), "pointer-events": "none" }, parent);
+  el("rect", { x: x1, y: bot, width: x2 - x1, height: 22, fill: "#3B2840", opacity: 0.14 }, g);
+  // soil layers: topsoil, rich earth, deeper clay
+  el("rect", { x: x1, y: top, width: x2 - x1, height: bot - top, fill: "#8B5A3C" }, g);
+  el("rect", { x: x1, y: top + 34, width: x2 - x1, height: 36, fill: "#A06A45" }, g);
+  el("rect", { x: x1, y: top + 70, width: x2 - x1, height: bot - top - 70, fill: "#7A4E33" }, g);
+  // wavy boundaries between soil layers
+  let d1 = "M " + x1 + " " + (top + 34);
+  for (let x = x1; x < x2; x += 120) d1 += " Q " + (x + 60) + " " + (top + 28 + ((x / 120) % 2) * 12) + " " + Math.min(x + 120, x2) + " " + (top + 34);
+  el("path", { d: d1, fill: "none", stroke: "#6E452C", "stroke-width": 3, opacity: 0.5 }, g);
+  // tiny roots dangling from the turf
+  for (let x = x1 + 40; x < x2 - 20; x += 95) {
+    const ry = top + 26;
+    el("path", { d: "M " + x + " " + ry + " q -6 16 -2 30 m 2 -30 q 8 14 4 34 m -4 -34 q 1 20 10 26", fill: "none", stroke: "#E8D3A8", "stroke-width": 2.5, "stroke-linecap": "round", opacity: 0.75 }, g);
+  }
+  // pebbles
+  const peb = ["#D9C3A5", "#C9B7C8", "#E8D8C0", "#B9A48E", "#F1E4D2"];
+  let k = 0;
+  for (let x = x1 + 70; x < x2 - 30; x += 130) {
+    const yy = top + 48 + ((k * 37) % 44);
+    el("ellipse", { cx: x, cy: yy, rx: 11 + (k % 3) * 3, ry: 8 + (k % 2) * 2, fill: peb[k % peb.length], stroke: "#6E452C", "stroke-width": 1.5, opacity: 0.95 }, g);
+    el("ellipse", { cx: x - 3, cy: yy - 2, rx: 3, ry: 2, fill: "#FFFFFF", opacity: 0.45 }, g);
+    k++;
+  }
+  // lush grass turf on top with little blades
+  el("rect", { x: x1, y: top, width: x2 - x1, height: 26, fill: "#7CE0B8" }, g);
+  el("rect", { x: x1, y: top, width: x2 - x1, height: 10, fill: "#9BE6BF" }, g);
+  let blades = "";
+  for (let x = x1 + 6; x < x2 - 6; x += 22) {
+    blades += "M " + x + " " + (top + 26) + " l 4 -12 l 4 12 M " + (x + 10) + " " + (top + 26) + " l 3 -8 l 4 8 ";
+  }
+  el("path", { d: blades, fill: "none", stroke: "#5CC79E", "stroke-width": 3, "stroke-linecap": "round" }, g);
+  el("rect", { x: x1, y: top + 24, width: x2 - x1, height: 4, fill: "#4E9E72", opacity: 0.6 }, g);
+  // bottom edge trim
+  el("rect", { x: x1, y: bot - 8, width: x2 - x1, height: 8, fill: "#5E3A24", opacity: 0.7 }, g);
+  if (label) {
+    el("rect", { x: x1 + 10, y: top + 36, width: 76, height: bot - top - 56, rx: 18, fill: "#FFF8F0", stroke: "#7CE0B8", "stroke-width": 5 }, g);
+    const t = el("text", { x: x1 + 48, y: (top + bot) / 2 + 16, "text-anchor": "middle", "font-size": 40, "font-weight": "900", fill: "#3E8E6A", "font-family": "-apple-system, Segoe UI, sans-serif" }, g);
+    t.textContent = label;
+  }
+}
+
+function drawBaseAndYard(parent) {
+  const { left, right, wall, bottom, outBottom, shaftL } = SHELL;
+  const g = el("g", { id: "dollhouse-base", "pointer-events": "none" }, parent);
+  // patio / fence transition around the outdoor yard
+  const fy = bottom + 96;
+  el("rect", { x: -260, y: fy + 26, width: right + 560, height: 10, fill: "#FFF8F0", opacity: 0.9 }, g);
+  for (let x = -250; x < right + 280; x += 70) {
+    if (x > left - 60 && x < right + 60) continue;
+    el("path", { d: `M ${x} ${fy + 70} V ${fy + 8} L ${x + 14} ${fy - 10} L ${x + 28} ${fy + 8} V ${fy + 70} Z`, fill: "#FFF8F0", stroke: "#F3D9C8", "stroke-width": 2 }, g);
+  }
+  el("rect", { x: -260, y: fy + 4, width: right + 560, height: 8, fill: "#FFF8F0", opacity: 0.9 }, g);
+  // little archway sign over yard entrance on the left
+  void outBottom;
+}
+
+function drawDollhouseShell() {
+  const world = $("#world");
+  if (!world) return;
+  const old = $("#layer-shell");
+  if (old) old.remove();
+  const shell = el("g", { id: "layer-shell", "pointer-events": "none" });
+  world.appendChild(shell);
+  const { left, right, wall, bottom } = SHELL;
+
+  // soft drop shadow of the whole house onto sky/lawn
+  el("rect", { x: SHELL.shaftL + 26, y: -20, width: right + wall - SHELL.shaftL + 10, height: bottom + 110, rx: 20, fill: "#3B2840", opacity: 0.14 }, shell);
+
+  drawElevatorShaft(shell);
+  drawRoof(shell);
+  // exterior side walls
+  drawSideWall(shell, left - wall, 0, bottom);
+  drawSideWall(shell, right, 0, bottom);
+  // vertical interior dividers between rooms on the same floor
+  drawDivider(shell, 1630, 1240, bottom);
+  drawDivider(shell, 1630, 620, 1240);
+  drawDivider(shell, 1140, 0, 620);
+  drawDivider(shell, 2120, 0, 620);
+  drawDivider(shell, 1630, 1880, SHELL.outBottom);
+  // cutaway floor slabs
+  drawCutawaySlab(shell, 620, "3F");
+  drawCutawaySlab(shell, 1240, "2F");
+  drawGroundCrossSection(shell, 1880, "1F", SHELL.left - SHELL.wall, SHELL.right + SHELL.wall);
+  drawBaseAndYard(shell);
+  drawGroundCrossSection(shell, SHELL.outBottom, null, SHELL.shaftL - 30, SHELL.right + SHELL.wall + 30);
+}
+
 // ---------------------------------------------------------------- SVG World Rendering (L0-L3)
 function renderWorld() {
   const svg = $("#scene");
@@ -346,17 +744,18 @@ function renderWorld() {
     defs = el("defs");
     svg.insertBefore(defs, world);
   }
-  defs.innerHTML = patternDefs();
+  defs.innerHTML = patternDefs() + shellDefs();
 
-  // L0: Coastal backdrop
+  // L0: Pastel Malibu backdrop (sky, clouds, palms, lawn)
   const l0 = el("g", { id: "layer-l0" }, world);
-  el("rect", { x: -400, y: -300, width: state.data.world.width + 800, height: state.data.world.height + 600, fill: "#D8F4FA" }, l0);
+  drawBackdrop(l0);
 
   // L1-L3 per room
   const roomsGroup = el("g", { id: "layer-rooms" }, world);
   for (const room of state.data.rooms) {
     drawRoom(roomsGroup, room);
   }
+  drawDollhouseShell();
 }
 
 function drawRoom(parent, room) {
@@ -455,7 +854,7 @@ function drawRoom(parent, room) {
 
   // L3: Characters, Pets, Baby, Props, Decor, Stickers
   const itemsG = el("g", { class: "layer-l3" }, g);
-  const sorted = [...rs.items].sort((a, b) => a.y - b.y);
+  const sorted = depthSort(rs.items);
   for (const item of sorted) drawItem(itemsG, room, item);
 
   // Bind gallery frame click-to-rearrange in Art Room
@@ -605,7 +1004,16 @@ function drawItem(parent, room, item) {
     class: "doll-facing pose-" + pose,
     transform: `scale(${facing < 0 ? -1 : 1}, 1)`
   }, g);
-  const bob = el("g", { class: "doll-bob doll-figure", "data-pose": pose }, faceG);
+  const wallMounted = item.kind === "sticker" || item.id === "fairy-lights";
+  const dScale = wallMounted ? 1 : depthScale(room, y);
+  const depthG = el("g", { class: "depth-scale", "data-depth-scale": dScale.toFixed(3), transform: "scale(" + dScale.toFixed(3) + ")" }, faceG);
+  if (!wallMounted) {
+    el("ellipse", { cx: 0, cy: 2, rx: isDollId(item.id) ? 44 : 34, ry: 10, fill: "#3B2840", opacity: 0.16, class: "ground-shadow", "pointer-events": "none" }, depthG);
+  }
+  const bob = el("g", { class: "doll-bob doll-figure", "data-pose": pose }, depthG);
+  g.setAttribute("data-foot-y", String(Math.round(y)));
+  g.setAttribute("data-z", String(depthZIndex(y)));
+  g.style.zIndex = String(depthZIndex(y));
   if (state.artReady && isDollId(item.id)) {
     bob.innerHTML = spriteMarkup(item, pose);
   } else if (state.artReady && PROP_SPRITES[item.id]) {
@@ -632,7 +1040,7 @@ function drawItem(parent, room, item) {
     const text = el("text", { x: 0, y: 4, "text-anchor": "middle", "font-size": 16, "font-weight": "800", fill: "#3B2840" }, tag);
     text.textContent = shown;
     if (active) {
-      el("ellipse", { cx: 0, cy: 4, rx: 46, ry: 12, fill: "none", stroke: "#FF5CA8", "stroke-width": 5, opacity: 0.85, class: "active-doll-ring", "data-testid": "active-doll-ring" }, g);
+      el("ellipse", { cx: 0, cy: 4, rx: 46, ry: 12, fill: "none", stroke: "#FF5CA8", "stroke-width": 5, opacity: 0.85, class: "active-doll-ring", "data-testid": "active-doll-ring" }, depthG);
     }
   }
 
@@ -670,11 +1078,100 @@ function railWidth() {
   return window.innerWidth <= 600 ? 64 : 80;
 }
 
-function framedCamera(roomId, rect) {
+function isPhonePortrait(rect) {
+  return rect.width <= 600 && rect.height > rect.width;
+}
+
+// Phone portrait: zoom so the active floor is big & tappable, pan horizontally across it.
+function phoneView(rect) {
   const rail = railWidth();
-  const cam = cameraForRoom(state.data, roomId, Math.max(160, rect.width - rail), Math.max(160, rect.height - 76), 10);
-  cam.x += rail;
-  return cam;
+  const left = rail + 6;
+  const right = rect.width - 6;
+  const top = 6;
+  const bottom = rect.height - 150; // keep clear of the bottom station dock
+  return { left, right, top, bottom, w: right - left, h: bottom - top };
+}
+
+function phonePanBounds(def, scale, view) {
+  const visW = view.w / scale;
+  const marginL = def.rect.x <= 160 ? 150 : 40; // show elevator shaft / exterior wall on the leftmost room
+  const lo = def.rect.x - marginL;
+  const hi = def.rect.x + def.rect.w + 40 - visW;
+  return { lo, hi: Math.max(lo, hi), visW };
+}
+
+// Vertical world span to frame: roof above Floor 3, cutaway slabs above/below other floors.
+function frameSpanY(def) {
+  const r = def.rect;
+  const top = def.floor === "floor_3" ? -440 : r.y - 34;
+  const bot = def.floor === "outdoor" ? r.y + r.h + 30 : r.y + r.h + 108;
+  return { top, bot };
+}
+
+function framedCamera(roomId, rect) {
+  const def = roomById(state.data, roomId) || state.data.rooms[0];
+  const r = def.rect;
+  const rail = railWidth();
+  const span = frameSpanY(def);
+  if (isPhonePortrait(rect)) {
+    const view = phoneView(rect);
+    const frameH = span.bot - span.top;
+    let scale = view.h / frameH;
+    // Never zoom out so far that the room becomes a thin strip.
+    scale = Math.max(scale, view.w / 900);
+    const b = phonePanBounds(def, scale, view);
+    if (state.panRoom !== def.id || state.panWorldX == null) {
+      state.panRoom = def.id;
+      // Start centered on the active doll (or room middle) so the characters are on screen.
+      const rs = state.house.rooms[def.id];
+      const activeId = state.house.activeDollId || "aria";
+      const doll = rs && rs.items.find((it) => it.id === activeId);
+      const focus = def.rect.x + (doll ? doll.x : r.w / 2);
+      state.panWorldX = clamp(focus - b.visW / 2, b.lo, b.hi);
+    }
+    state.panWorldX = clamp(state.panWorldX, b.lo, b.hi);
+    let panX = state.panWorldX;
+    if (b.hi <= b.lo + 1) panX = (def.rect.x + def.rect.w / 2) - b.visW / 2;
+    const x = view.left - panX * scale;
+    const y = view.top + (view.h - frameH * scale) / 2 - span.top * scale;
+    return { x, y, scale, phone: true };
+  }
+  // Tablet / landscape & iPad portrait: fit the active room width (whole room visible),
+  // then align the top of the cutaway slab above the active floor with the top of the stage
+  // so no sliver of the floor above shows; leftover space below shows the slab + yard.
+  const margin = 10;
+  const left = rail + margin;
+  const right = rect.width - margin;
+  const availW = Math.max(160, right - left);
+  const availH = Math.max(160, rect.height - 92 - 6);
+  let scale = availW / (r.w + 8);
+  if (def.floor === "floor_3") scale = Math.min(scale, availH / (span.bot - span.top));
+  const x = left + (availW - r.w * scale) / 2 - r.x * scale;
+  let y;
+  if (def.floor === "floor_3") {
+    y = 6 - span.top * scale; // show the peaked roof above Floor 3
+  } else {
+    y = -12 - span.top * scale; // tuck the thin strip of the floor above off the top edge
+  }
+  state.panBounds = null;
+  return { x, y, scale };
+}
+
+function panPhoneBy(dxScreen) {
+  const rect = $("#stage").getBoundingClientRect();
+  if (!state.camera) return;
+  const def = currentDef();
+  let b;
+  if (isPhonePortrait(rect)) {
+    b = phonePanBounds(def, state.camera.scale, phoneView(rect));
+  } else {
+    if (!state.panBounds) return;
+    b = state.panBounds;
+  }
+  state.panWorldX = clamp((state.panWorldX == null ? b.lo : state.panWorldX) - dxScreen / state.camera.scale, b.lo, b.hi);
+  state.camera = framedCamera(def.id, rect);
+  applyCamera();
+  updateEdgeArrows();
 }
 
 function layout() {
@@ -758,12 +1255,35 @@ function updateElevator() {
   });
 }
 
+function phoneCanPan(dir) {
+  const rect = $("#stage").getBoundingClientRect();
+  if (!state.camera) return false;
+  const def = currentDef();
+  let b;
+  if (isPhonePortrait(rect)) b = phonePanBounds(def, state.camera.scale, phoneView(rect));
+  else if (state.panBounds) b = state.panBounds;
+  else return false;
+  const cur = state.panWorldX == null ? b.lo : state.panWorldX;
+  return dir > 0 ? cur < b.hi - 2 : cur > b.lo + 2;
+}
+
 function updateEdgeArrows() {
   const def = currentDef();
   const list = roomsOnFloor(def.floor);
   const idx = list.findIndex((r) => r.id === def.id);
-  $("#pan-left").hidden = idx <= 0;
-  $("#pan-right").hidden = idx < 0 || idx >= list.length - 1;
+  $("#pan-left").hidden = idx <= 0 && !phoneCanPan(-1);
+  $("#pan-right").hidden = (idx < 0 || idx >= list.length - 1) && !phoneCanPan(1);
+}
+
+function panOrRoom(delta) {
+  if (phoneCanPan(delta)) {
+    const rect = $("#stage").getBoundingClientRect();
+    const view = phoneView(rect);
+    panPhoneBy(-delta * view.w * 0.7);
+    audio.play("ui.tap");
+    return;
+  }
+  panFloor(delta);
 }
 
 // ---------------------------------------------------------------- Station Interactions (All 9 Features)
@@ -1627,6 +2147,17 @@ function applyWalkTransform() {
   const node = document.querySelector(`[data-room-id="${state.walk.roomId}"] [data-uid="${doll.uid}"]`);
   if (!node) return;
   node.setAttribute("transform", `translate(${state.walk.x.toFixed(1)}, ${state.walk.y.toFixed(1)})`);
+  const walkRoom = roomById(state.data, state.walk.roomId);
+  const walkDepth = node.querySelector(".depth-scale");
+  if (walkRoom && walkDepth) {
+    const sc = depthScale(walkRoom, state.walk.y);
+    walkDepth.setAttribute("transform", "scale(" + sc.toFixed(3) + ")");
+    walkDepth.setAttribute("data-depth-scale", sc.toFixed(3));
+  }
+  node.setAttribute("data-foot-y", String(Math.round(state.walk.y)));
+  node.setAttribute("data-z", String(depthZIndex(state.walk.y)));
+  node.style.zIndex = String(depthZIndex(state.walk.y));
+  resortDepth(node.parentNode);
   const facing = node.querySelector(".doll-facing");
   if (facing) {
     facing.setAttribute("transform", `scale(${state.walk.facing < 0 ? -1 : 1}, 1)`);
@@ -1648,6 +2179,14 @@ function applyWalkTransform() {
       liveClip.setAttribute("data-frame", String(frame));
     }
   }
+}
+
+// Re-stack dolls/props by foot Y so figures further back render behind closer ones.
+function resortDepth(layer) {
+  if (!layer) return;
+  const nodes = [...layer.children].filter((n) => n.classList && n.classList.contains("item-group"));
+  const order = depthSort(nodes, (n) => Number(n.getAttribute("data-foot-y")) || 0);
+  for (const n of order) layer.appendChild(n);
 }
 
 function tickWalk(now) {
@@ -1733,7 +2272,12 @@ function commandWalk(dest) {
   state.walk.roomId = state.house.currentRoom;
   state.walk.x = doll.x;
   state.walk.y = doll.y;
-  dest = { ...dest, y: state.walk.y };
+  // 2.5D: walk in both X and Y across the walkable floor band.
+  const destDef = roomById(state.data, state.house.currentRoom);
+  if (destDef) {
+    const c = clampToFloorBand(destDef, dest.x, Number.isFinite(dest.y) ? dest.y : state.walk.y);
+    dest = { ...dest, x: dest.intent === "floor" ? c.x : dest.x, y: c.y };
+  }
   startWalk(state.walk, dest);
   beginWalkLoop();
   if (state.walk.phase !== "walking") onWalkArrived();
@@ -1760,7 +2304,7 @@ function handlePlayTap(e) {
 
   if (stationEl && stationEl.dataset.station) {
     const station = stationEl.dataset.station;
-    const anchor = stationAnchor(def.id, station, lx, def.surfaces.floor.y + 110);
+    const anchor = stationInteractionAnchor(def, station, lx, def.surfaces.floor.y + 110);
     commandWalk({ x: anchor.x, y: anchor.y, intent: "object", targetId: station, roomId: def.id, anim: "interact" });
     return;
   }
@@ -1780,9 +2324,10 @@ function handlePlayTap(e) {
     if (item && isDollId(id) && id !== state.walk.dollId) {
       if ((state.house.activeDollId || "aria") === "baby") return;
       const action = nextSocialAction(state.socialCycle, id);
+      const social = dollInteractionAnchor(def, state.walk.x, item);
       commandWalk({
-        x: besideTarget(state.walk.x, item.x),
-        y: item.y,
+        x: social.x,
+        y: social.y,
         intent: "doll",
         targetId: id,
         roomId: def.id,
@@ -1791,7 +2336,8 @@ function handlePlayTap(e) {
       return;
     }
     if (item && !isDollId(id)) {
-      commandWalk({ x: item.x, y: Math.max(item.y, def.surfaces.floor.y + 40), intent: "object", targetId: id, roomId: def.id });
+      const oa = objectInteractionAnchor(def, item);
+      commandWalk({ x: oa.x, y: oa.y, intent: "object", targetId: id, roomId: def.id });
       return;
     }
     return;
@@ -1899,6 +2445,12 @@ function onPointerDown(e) {
     state.drag = { type: "item", uid, itemId: itemG.dataset.itemId, el: itemG, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, originX: null, originY: null };
     itemG.classList.add("dragging");
     audio.play("drag.pickup");
+    return;
+  }
+  const rect = $("#stage").getBoundingClientRect();
+  if (isPhonePortrait(rect) || (state.panBounds && state.panBounds.hi > state.panBounds.lo + 2)) {
+    // Background drag pans across a zoomed-in floor (phone portrait also swipes between floors).
+    state.drag = { type: "pan", pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, moved: false };
   }
 }
 
@@ -1908,6 +2460,12 @@ function onPointerMove(e) {
   }
   const d = state.drag;
   if (!d || d.pointerId !== e.pointerId) return;
+  if (d.type === "pan") {
+    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 12) d.moved = true;
+    if (d.moved) panPhoneBy(e.clientX - d.lastX);
+    d.lastX = e.clientX;
+    return;
+  }
   if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 12) {
     if (!d.moved && d.type === "item" && isDollId(d.itemId) && state.walk && state.walk.dollId === d.itemId) cancelWalk();
     d.moved = true;
@@ -1916,8 +2474,16 @@ function onPointerMove(e) {
     const w = clientToWorld(e.clientX, e.clientY);
     const def = currentDef();
     const lx = clamp(w.x - def.rect.x, 20, def.rect.w - 20);
-    const ly = clamp(w.y - def.rect.y, 40, def.rect.h - 10);
+    let ly = clamp(w.y - def.rect.y, 40, def.rect.h - 10);
+    const dragId = d.el.dataset.itemId;
+    if (isDollId(dragId)) ly = clampToFloorBand(def, lx, ly).y;
     d.el.setAttribute("transform", `translate(${lx.toFixed(1)}, ${ly.toFixed(1)})`);
+    const ds = d.el.querySelector(".depth-scale");
+    if (ds && isDollId(dragId)) {
+      const sc = depthScale(def, ly);
+      ds.setAttribute("transform", "scale(" + sc.toFixed(3) + ")");
+      ds.setAttribute("data-depth-scale", sc.toFixed(3));
+    }
   }
 }
 
@@ -1932,6 +2498,19 @@ function onPointerUp(e) {
     return;
   }
   state.drag = null;
+  if (d.type === "pan") {
+    const dy = e.clientY - d.startY;
+    const dx = e.clientX - d.startX;
+    const stageRect = $("#stage").getBoundingClientRect();
+    if (isPhonePortrait(stageRect) && d.moved && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+      // Vertical swipe moves between floors via the elevator order (3, 2, 1, outdoor).
+      const order = ["floor_3", "floor_2", "floor_1", "outdoor"];
+      const i = order.indexOf(currentDef().floor);
+      const next = order[i + (dy < 0 ? 1 : -1)];
+      if (i >= 0 && next) jumpFloor(next);
+    }
+    return;
+  }
   const tapped = press && press.pointerId === e.pointerId && !press.moved && !d.moved;
 
   if (d.type === "item") {
@@ -2067,8 +2646,8 @@ function bindUi() {
   $("#rename-save").addEventListener("click", saveRename);
   $("#edit-mode-toggle").addEventListener("click", () => setMode(state.house.mode === "edit" ? "play" : "edit"));
   $("#room-reset").addEventListener("click", onResetTap);
-  $("#pan-left").addEventListener("click", () => panFloor(-1));
-  $("#pan-right").addEventListener("click", () => panFloor(1));
+  $("#pan-left").addEventListener("click", () => panOrRoom(-1));
+  $("#pan-right").addEventListener("click", () => panOrRoom(1));
 
   document.querySelectorAll("[data-floor]").forEach((b) => {
     b.addEventListener("click", () => jumpFloor(b.dataset.floor));
